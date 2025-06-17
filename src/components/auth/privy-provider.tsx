@@ -27,8 +27,10 @@ export const PrivyWrapper = ({ children }: PrivyWrapperProps) => {
         showWalletUIs: false,
       },
       appearance: {
-        theme: 'light',
-        accentColor: '#676FFF',
+        theme: '#0a0a0a',
+        accentColor: '#ffedd5',
+        landingHeader: 'Welcome to key manager!',
+        loginMessage: 'To get started, please log in',
       },
     }}>
       <>{children}</>

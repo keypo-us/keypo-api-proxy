@@ -9,31 +9,25 @@ type TabsProps = {
   tabs: Tab[];
   selectedTab: string;
   setSelectedTab: (key: string) => void;
-  HudFrame?: React.ComponentType<{ children: React.ReactNode }>;
 };
 
-export function Tabs({ tabs, selectedTab, setSelectedTab, HudFrame }: TabsProps) {
+export function Tabs({ tabs, selectedTab, setSelectedTab }: TabsProps) {
   return (
     <nav className="flex flex-col gap-2 w-full">
       {tabs.map((tab) => {
         const isActive = selectedTab === tab.key;
-        const btn = (
+        return (
           <button
             key={tab.key}
             onClick={() => setSelectedTab(tab.key)}
-            className={`w-full px-4 py-2 rounded-md text-left bg-background tracking-wider font-bold
+            className={`w-full px-4 py-2 rounded-md text-left bg-background tracking-wider font-bold transition-colors
               ${isActive
-                ? "text-primary border-none"
-                : "text-foreground border-transparent hover:text-primary border"}
+                ? "text-foreground"
+                : "text-primary hover:text-foreground"}
             `}
           >
             {tab.label}
           </button>
-        );
-        return isActive && HudFrame ? (
-          <HudFrame key={tab.key}>{btn}</HudFrame>
-        ) : (
-          btn
         );
       })}
     </nav>
