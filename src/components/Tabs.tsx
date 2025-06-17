@@ -1,0 +1,32 @@
+import React from "react";
+
+type Tab = {
+  key: string;
+  label: string;
+};
+
+type TabsProps = {
+  tabs: Tab[];
+  selectedTab: string;
+  setSelectedTab: (key: string) => void;
+};
+
+export function Tabs({ tabs, selectedTab, setSelectedTab }: TabsProps) {
+  return (
+    <nav className="flex flex-col gap-2 w-full">
+      {tabs.map((tab) => (
+        <button
+          key={tab.key}
+          onClick={() => setSelectedTab(tab.key)}
+          className={`w-full px-4 py-2 rounded-md text-left transition-colors border bg-background tracking-wider font-bold
+            ${selectedTab === tab.key
+              ? "text-primary border-primary"
+              : "text-foreground border-transparent hover:text-primary"}
+          `}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+  );
+} 
