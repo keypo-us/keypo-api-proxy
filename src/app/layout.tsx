@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { PrivyWrapper } from "../components/auth/privy-provider";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -20,7 +21,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${jetbrainsMono.variable} font-mono`}>{children}</body>
+      <body className={`${jetbrainsMono.variable} font-mono`}>
+        <PrivyWrapper>{children}</PrivyWrapper>
+      </body>
     </html>
   );
 }

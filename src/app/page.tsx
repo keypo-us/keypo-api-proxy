@@ -6,6 +6,7 @@ import { Footer } from "../components/Footer";
 import { UploadSecretsTab } from "../components/UploadSecretsTab";
 import { ManageSecretsTab } from "../components/ManageSecretsTab";
 import { UseSecretsTab } from "../components/UseSecretsTab";
+import { ConnectWalletButton } from "../components/auth/connect-wallet-button";
 
 const TABS = [
   { key: "upload", label: "Upload Secrets", component: <UploadSecretsTab /> },
@@ -19,7 +20,7 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen bg-gradient">
-      <Header>
+      <Header bottom={<ConnectWalletButton />}>
         <Tabs tabs={TABS} selectedTab={selectedTab} setSelectedTab={setSelectedTab} />
       </Header>
       <div className="flex-1 ml-56 flex flex-col min-h-screen">
