@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { getKeyDataByUser } from "../app/utils/key-utils";
+import { InfoPopup, KeyInfo } from "./info-popup";
 
 // Utility to truncate a string
 function truncate(str?: string, len = 15) {
@@ -21,12 +22,14 @@ export function ManageSecretsTab() {
     loading: false,
     error: null as string | null,
     copied: { idx: -1, field: '' } as { idx: number; field: string },
+    popupOpen: false,
+    popupData: null as KeyInfo | null,
   });
 
   useEffect(() => {
     const fetchData = async () => {
       if (!user?.wallet?.address) return;
-      setState(s => ({ ...s, loading: true, error: null }));
+      setState(s => ({ ...s, loading: true, error: null, popupOpen: false, popupData: null }));
       try {
         const result = await getKeyDataByUser(user.wallet.address);
         setState(s => ({ ...s, data: result, loading: false }));
@@ -64,78 +67,89 @@ export function ManageSecretsTab() {
   );
 
   return (
-    <div className="flex-1 w-full h-full min-h-0">
-      <table className="w-full border-collapse text-xs table-fixed">
-        <thead>
-          <tr className="bg-background text-primary">
-            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key Name</th>
-            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key ID</th>
-            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/4">Key Owner</th>
-            <th className="px-2 py-2 border-b border-r border-primary text-left align-middle w-20">More Info</th>
-            <th className="px-2 py-2 border-b border-primary text-left align-middle w-20">Manage Key</th>
-          </tr>
-        </thead>
-        <tbody>
-          {state.data.map((row: KeyData, idx: number) => (
-            <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
-              <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
-                <div className="flex flex-row items-center gap-2 min-w-0">
-                  <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.keyName}</span>
-                  {row.keyName && (
-                    <button
-                      className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                      onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
-                      title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
-                      aria-label="Copy Key Name"
-                    >
-                      {state.copied.idx === idx && state.copied.field === 'keyName' ? (
-                        <span className="text-primary text-xs font-bold">Copied!</span>
-                      ) : CopyIcon}
-                    </button>
-                  )}
-                </div>
-              </td>
-              <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
-                <div className="flex flex-row items-center gap-2 min-w-0">
-                  <span className="truncate overflow-hidden whitespace-nowrap align-middle max-w-xs">{truncate(row.keyIdentifier, 30)}</span>
-                  {row.keyIdentifier && (
-                    <button
-                      className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                      onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
-                      title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
-                      aria-label="Copy Key Identifier"
-                    >
-                      {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
-                        <span className="text-primary text-xs font-bold">Copied!</span>
-                      ) : CopyIcon}
-                    </button>
-                  )}
-                </div>
-              </td>
-              <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/4">
-                <div className="flex flex-row items-center gap-2 min-w-0">
-                  <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.owner}</span>
-                  {row.owner && (
-                    <button
-                      className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                      onClick={() => handleCopy(row.owner || '', idx, 'owner')}
-                      title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
-                      aria-label="Copy Key Owner"
-                    >
-                      {state.copied.idx === idx && state.copied.field === 'owner' ? (
-                        <span className="text-primary text-xs font-bold">Copied!</span>
-                      ) : CopyIcon}
-                    </button>
-                  )}
-                </div>
-              </td>
-              <td className="px-2 py-2 border-r border-primary text-center align-middle w-20">...</td>
-              <td className="px-2 py-2 text-center align-middle w-20">...</td>
+    <>
+      <div className="flex-1 w-full h-full min-h-0">
+        <table className="w-full border-collapse text-xs table-fixed">
+          <thead>
+            <tr className="bg-background text-primary">
+              <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key Name</th>
+              <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key ID</th>
+              <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/4">Key Owner</th>
+              <th className="px-2 py-2 border-b border-r border-primary text-left align-middle w-20">More Info</th>
+              <th className="px-2 py-2 border-b border-primary text-left align-middle w-20">Manage Key</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {state.data.map((row: KeyData, idx: number) => (
+              <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
+                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                  <div className="flex flex-row items-center gap-2 min-w-0">
+                    <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.keyName}</span>
+                    {row.keyName && (
+                      <button
+                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                        onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
+                        title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
+                        aria-label="Copy Key Name"
+                      >
+                        {state.copied.idx === idx && state.copied.field === 'keyName' ? (
+                          <span className="text-primary text-xs font-bold">Copied!</span>
+                        ) : CopyIcon}
+                      </button>
+                    )}
+                  </div>
+                </td>
+                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                  <div className="flex flex-row items-center gap-2 min-w-0">
+                    <span className="truncate overflow-hidden whitespace-nowrap align-middle max-w-xs">{truncate(row.keyIdentifier, 30)}</span>
+                    {row.keyIdentifier && (
+                      <button
+                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                        onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
+                        title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
+                        aria-label="Copy Key Identifier"
+                      >
+                        {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
+                          <span className="text-primary text-xs font-bold">Copied!</span>
+                        ) : CopyIcon}
+                      </button>
+                    )}
+                  </div>
+                </td>
+                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/4">
+                  <div className="flex flex-row items-center gap-2 min-w-0">
+                    <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.owner}</span>
+                    {row.owner && (
+                      <button
+                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                        onClick={() => handleCopy(row.owner || '', idx, 'owner')}
+                        title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
+                        aria-label="Copy Key Owner"
+                      >
+                        {state.copied.idx === idx && state.copied.field === 'owner' ? (
+                          <span className="text-primary text-xs font-bold">Copied!</span>
+                        ) : CopyIcon}
+                      </button>
+                    )}
+                  </div>
+                </td>
+                <td className="px-2 py-2 border-r border-primary text-center align-middle w-20">
+                  <button
+                    className="text-primary hover:text-foreground font-bold text-lg"
+                    onClick={() => setState(s => ({ ...s, popupOpen: true, popupData: row }))}
+                    aria-label="Show More Info"
+                  >
+                    ...
+                  </button>
+                </td>
+                <td className="px-2 py-2 text-center align-middle w-20">...</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <InfoPopup open={state.popupOpen} onClose={() => setState(s => ({ ...s, popupOpen: false }))} keyData={state.popupData || {}} />
+    </>
   );
 }
  
