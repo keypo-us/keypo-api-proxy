@@ -2,7 +2,6 @@
 import { useState, useEffect } from "react";
 import { Tabs } from "../components/Tabs";
 import { Header } from "../components/Header";
-import { Footer } from "../components/Footer";
 import { UploadSecretsTab } from "../components/UploadSecretsTab";
 import { ManageSecretsTab } from "../components/ManageSecretsTab";
 import { UseSecretsTab } from "../components/UseSecretsTab";
@@ -30,19 +29,20 @@ export default function Home() {
   }, [authenticated]);
 
   return (
-    <div className="flex min-h-screen h-screen bg-gradient relative">
+    <div className="flex min-h-screen h-screen bg-gradient">
       {!state.isLoggedIn && !isModalOpen && <LoginPopup />}
       <Header bottom={<ConnectWalletButton />}>
-        <Tabs tabs={TABS} selectedTab={state.selectedTab} setSelectedTab={key => setState(s => ({ ...s, selectedTab: key }))} />
+        <Tabs
+          tabs={TABS}
+          selectedTab={state.selectedTab}
+          setSelectedTab={key => setState(s => ({ ...s, selectedTab: key }))}
+        />
       </Header>
-      <div className="flex-1 flex flex-col h-full w-full ml-72">
-        <main className="flex-1 flex flex-col items-stretch justify-center h-full w-full">
-          <div className="flex-1 w-full h-full text-center text-lg text-foreground font-bold tracking-wider p-0 m-0">
-            {currentTab?.component}
-          </div>
-        </main>
-        <Footer />
-      </div>
+      <main className="flex-1 min-w-0 flex flex-col">
+        <div className="flex-1 w-full h-full text-center text-lg text-foreground font-bold tracking-wider p-0 m-0 min-h-0">
+          {currentTab?.component}
+        </div>
+      </main>
     </div>
   );
 }
