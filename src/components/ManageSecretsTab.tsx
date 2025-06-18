@@ -68,63 +68,69 @@ export function ManageSecretsTab() {
       <table className="w-full h-full border-collapse text-xs table-fixed">
         <thead>
           <tr className="bg-background text-primary">
-            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">Key Name</th>
-            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">Key Identifier</th>
-            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">Key Owner</th>
-            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">More Info</th>
-            <th className="px-4 py-2 border-b border-primary text-left align-middle">Manage Key</th>
+            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key Name</th>
+            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key ID</th>
+            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/4">Key Owner</th>
+            <th className="px-2 py-2 border-b border-r border-primary text-left align-middle w-20">More Info</th>
+            <th className="px-2 py-2 border-b border-primary text-left align-middle w-20">Manage Key</th>
           </tr>
         </thead>
         <tbody>
           {state.data.map((row: KeyData, idx: number) => (
             <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
-              <td className="px-4 py-2 border-r border-primary text-left align-middle">
-                <span className="truncate align-middle">{row.keyName}</span>
-                {row.keyName && (
-                  <button
-                    className="ml-2 p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                    onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
-                    title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
-                    aria-label="Copy Key Name"
-                  >
-                    {state.copied.idx === idx && state.copied.field === 'keyName' ? (
-                      <span className="text-primary text-xs font-bold">Copied!</span>
-                    ) : CopyIcon}
-                  </button>
-                )}
+              <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                <div className="flex flex-row items-center gap-2 min-w-0">
+                  <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.keyName}</span>
+                  {row.keyName && (
+                    <button
+                      className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                      onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
+                      title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
+                      aria-label="Copy Key Name"
+                    >
+                      {state.copied.idx === idx && state.copied.field === 'keyName' ? (
+                        <span className="text-primary text-xs font-bold">Copied!</span>
+                      ) : CopyIcon}
+                    </button>
+                  )}
+                </div>
               </td>
-              <td className="px-4 py-2 border-r border-primary text-left align-middle">
-                <span className="truncate align-middle">{truncate(row.keyIdentifier)}</span>
-                {row.keyIdentifier && (
-                  <button
-                    className="ml-2 p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                    onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
-                    title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
-                    aria-label="Copy Key Identifier"
-                  >
-                    {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
-                      <span className="text-primary text-xs font-bold">Copied!</span>
-                    ) : CopyIcon}
-                  </button>
-                )}
+              <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                <div className="flex flex-row items-center gap-2 min-w-0">
+                  <span className="truncate overflow-hidden whitespace-nowrap align-middle max-w-xs">{truncate(row.keyIdentifier, 30)}</span>
+                  {row.keyIdentifier && (
+                    <button
+                      className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                      onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
+                      title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
+                      aria-label="Copy Key Identifier"
+                    >
+                      {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
+                        <span className="text-primary text-xs font-bold">Copied!</span>
+                      ) : CopyIcon}
+                    </button>
+                  )}
+                </div>
               </td>
-              <td className="px-4 py-2 border-r border-primary text-left align-middle">
-                <span className="align-middle">{row.owner}</span>
-                {row.owner && (
-                  <button
-                    className="ml-2 p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                    onClick={() => handleCopy(row.owner || '', idx, 'owner')}
-                    title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
-                    aria-label="Copy Key Owner"
-                  >
-                    {state.copied.idx === idx && state.copied.field === 'owner' ? (
-                      <span className="text-primary text-xs font-bold">Copied!</span>
-                    ) : CopyIcon}
-                  </button>
-                )}
+              <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/4">
+                <div className="flex flex-row items-center gap-2 min-w-0">
+                  <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.owner}</span>
+                  {row.owner && (
+                    <button
+                      className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                      onClick={() => handleCopy(row.owner || '', idx, 'owner')}
+                      title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
+                      aria-label="Copy Key Owner"
+                    >
+                      {state.copied.idx === idx && state.copied.field === 'owner' ? (
+                        <span className="text-primary text-xs font-bold">Copied!</span>
+                      ) : CopyIcon}
+                    </button>
+                  )}
+                </div>
               </td>
-              <td className="px-4 py-2 border-r border-primary text-center align-middle">...</td>
-              <td className="px-4 py-2 text-center align-middle">...</td>
+              <td className="px-2 py-2 border-r border-primary text-center align-middle w-20">...</td>
+              <td className="px-2 py-2 text-center align-middle w-20">...</td>
             </tr>
           ))}
         </tbody>
