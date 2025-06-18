@@ -2,31 +2,49 @@ import { useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 
+// Utility to truncate a string
+function truncate(str?: string, len = 15) {
+  if (!str) return '';
+  return str.length > len ? str.slice(0, len) + '...' : str;
+}
+
+type KeyData = {
+  keyName?: string;
+  keyIdentifier?: string;
+  owner?: string;
+};
+
 export function ManageSecretsTab() {
   const { user } = usePrivy();
-  const [data, setData] = useState<object[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState({
+    data: null as KeyData[] | null,
+    loading: false,
+    error: null as string | null,
+    copied: { idx: -1, field: '' } as { idx: number; field: string },
+  });
 
   useEffect(() => {
     const fetchData = async () => {
       if (!user?.wallet?.address) return;
-      setLoading(true);
-      setError(null);
+      setState(s => ({ ...s, loading: true, error: null }));
       try {
         const result = await getKeyDataByUser(user.wallet.address);
-        setData(result);
+        setState(s => ({ ...s, data: result, loading: false }));
       } catch {
-        setError("Failed to fetch key data");
-      } finally {
-        setLoading(false);
+        setState(s => ({ ...s, error: "Failed to fetch key data", loading: false }));
       }
     };
     fetchData();
   }, [user?.wallet?.address]);
 
-  if (loading) return (
-    <div className="flex items-center">
+  const handleCopy = (text: string, idx: number, field: string) => {
+    navigator.clipboard.writeText(text);
+    setState(s => ({ ...s, copied: { idx, field } }));
+    setTimeout(() => setState(s => ({ ...s, copied: { idx: -1, field: '' } })), 1200);
+  };
+
+  if (state.loading) return (
+    <div className="flex items-center h-full w-full justify-center">
       Loading
       <span className="dot-ellipsis">
         <span>.</span>
@@ -35,13 +53,83 @@ export function ManageSecretsTab() {
       </span>
     </div>
   );
-  if (error) return <div>{error}</div>;
-  if (!data) return <div>No data found.</div>;
+  if (state.error) return <div>{state.error}</div>;
+  if (!state.data || state.data.length === 0) return <div>No data found.</div>;
+
+  const CopyIcon = (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-primary">
+      <rect x="8" y="8" width="8" height="12" rx="2" className="fill-background" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 8V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2" />
+    </svg>
+  );
 
   return (
-    <pre className="text-left whitespace-pre-wrap break-all text-xs">
-      {JSON.stringify(data, null, 2)}
-    </pre>
+    <div className="flex-1 w-full h-full min-h-full overflow-auto flex flex-col">
+      <table className="w-full h-full border-collapse text-xs table-fixed">
+        <thead>
+          <tr className="bg-background text-primary">
+            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">Key Name</th>
+            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">Key Identifier</th>
+            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">Key Owner</th>
+            <th className="px-4 py-2 border-b border-r border-primary text-left align-middle">More Info</th>
+            <th className="px-4 py-2 border-b border-primary text-left align-middle">Manage Key</th>
+          </tr>
+        </thead>
+        <tbody>
+          {state.data.map((row: KeyData, idx: number) => (
+            <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
+              <td className="px-4 py-2 border-r border-primary text-left align-middle">
+                <span className="truncate align-middle">{row.keyName}</span>
+                {row.keyName && (
+                  <button
+                    className="ml-2 p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                    onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
+                    title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
+                    aria-label="Copy Key Name"
+                  >
+                    {state.copied.idx === idx && state.copied.field === 'keyName' ? (
+                      <span className="text-primary text-xs font-bold">Copied!</span>
+                    ) : CopyIcon}
+                  </button>
+                )}
+              </td>
+              <td className="px-4 py-2 border-r border-primary text-left align-middle">
+                <span className="truncate align-middle">{truncate(row.keyIdentifier)}</span>
+                {row.keyIdentifier && (
+                  <button
+                    className="ml-2 p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                    onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
+                    title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
+                    aria-label="Copy Key Identifier"
+                  >
+                    {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
+                      <span className="text-primary text-xs font-bold">Copied!</span>
+                    ) : CopyIcon}
+                  </button>
+                )}
+              </td>
+              <td className="px-4 py-2 border-r border-primary text-left align-middle">
+                <span className="align-middle">{row.owner}</span>
+                {row.owner && (
+                  <button
+                    className="ml-2 p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                    onClick={() => handleCopy(row.owner || '', idx, 'owner')}
+                    title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
+                    aria-label="Copy Key Owner"
+                  >
+                    {state.copied.idx === idx && state.copied.field === 'owner' ? (
+                      <span className="text-primary text-xs font-bold">Copied!</span>
+                    ) : CopyIcon}
+                  </button>
+                )}
+              </td>
+              <td className="px-4 py-2 border-r border-primary text-center align-middle">...</td>
+              <td className="px-4 py-2 text-center align-middle">...</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
  

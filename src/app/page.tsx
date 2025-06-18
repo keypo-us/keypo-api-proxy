@@ -30,14 +30,14 @@ export default function Home() {
   }, [authenticated]);
 
   return (
-    <div className="flex min-h-screen bg-gradient relative">
+    <div className="flex min-h-screen h-screen bg-gradient relative">
       {!state.isLoggedIn && !isModalOpen && <LoginPopup />}
       <Header bottom={<ConnectWalletButton />}>
         <Tabs tabs={TABS} selectedTab={state.selectedTab} setSelectedTab={key => setState(s => ({ ...s, selectedTab: key }))} />
       </Header>
-      <div className="flex-1 ml-56 flex flex-col min-h-screen">
-        <main className="flex-1 flex items-center justify-center">
-          <div className="min-w-[320px] max-w-lg w-full text-center text-lg text-foreground font-bold tracking-wider">
+      <div className="flex-1 flex flex-col h-full w-full ml-72">
+        <main className="flex-1 flex flex-col items-stretch justify-center h-full w-full">
+          <div className="flex-1 w-full h-full text-center text-lg text-foreground font-bold tracking-wider p-0 m-0">
             {currentTab?.component}
           </div>
         </main>
