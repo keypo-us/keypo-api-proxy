@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useWalletClient } from "../components/WalletClientProvider";
-import { getKeyDataByUser } from "../app/utils/key-utils";
+import { getKeyDataByUser, getUserDataByFile } from "../app/utils/key-utils";
 import { InfoPopup, KeyInfo } from "./info-popup";
 import { ViewPopup } from "./view-popup";
 import { DeletePopup } from "./delete-popup";
-import { decrypt, type DecryptConfig, deleteData, type DeleteConfig, postProcess } from "keypo-sdk";
+import { UpdatePopup } from "./update-popup";
+import { decrypt, type DecryptConfig, deleteData, type DeleteConfig, postProcess, encrypt, type EncryptConfig, preProcess, shareData, type ShareConfig } from "keypo-sdk";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
 
@@ -46,6 +47,11 @@ export function ManageSecretsTab() {
     isDeleting: false,
     deleteSuccess: false,
     deleteError: null as string | null,
+    updatePopupOpen: false,
+    isUpdating: false,
+    updateSuccess: false,
+    updateError: null as string | null,
+    selectedKey: null as KeyData | null,
   });
 
   useEffect(() => {
@@ -173,6 +179,101 @@ export function ManageSecretsTab() {
     }
   };
 
+  const handleUpdate = async (value: string, key: KeyData) => {
+    console.log('Update value:', value);
+    console.log('Update key:', key);
+    if (!walletClient || !authorization || !key.keyIdentifier || !key.keyName) {
+      setState(s => ({ 
+        ...s, 
+        updateError: "Wallet client or authorization or key identifier or key name is not ready." 
+      }));
+      return;
+    }
+
+    setState(s => ({ 
+      ...s, 
+      isUpdating: true, 
+      updateSuccess: false,
+      updateError: null 
+    }));
+
+    try {
+      // 1. Get previous holders
+      const previousHolders = await getUserDataByFile(key.keyIdentifier, refs.KeypoApiUrl);
+      const previousHoldersAddresses = previousHolders.map(holder => holder.fileAccessMinter);
+      console.log('Previous holders:', previousHolders);
+      // 2. Delete old key
+      const deleteConfig: DeleteConfig = {
+        permissionsRegistryContractAddress: refs.RegistryContractAddress,
+        bundlerRpcUrl: refs.BundlerRpcUrl,
+      };
+      await deleteData(
+        key.keyIdentifier,
+        walletClient as any,
+        authorization as any,
+        deleteConfig,
+        true,
+      );
+      // 3. Create new key
+      const apiUrl = refs.KeypoApiUrl;
+      const permissionsValidatorAddress = refs.DefaultValidationContractAddress;
+      const permissionsRegistryContractAddress = refs.RegistryContractAddress;
+      const bundlerRpcUrl = refs.BundlerRpcUrl;
+      const encryptConfig: EncryptConfig = {
+        apiUrl: apiUrl || "",
+        validatorAddress: permissionsValidatorAddress || "",
+        registryContractAddress: permissionsRegistryContractAddress || "",
+        bundlerRpcUrl: bundlerRpcUrl || "",
+      };
+      const { dataOut, metadataOut } = await preProcess(
+        value,
+        key.keyName,
+        true,
+        { fileUseType: "key" }
+      );
+      const result = await encrypt(
+        dataOut,
+        walletClient as any,
+        metadataOut,
+        authorization,
+        encryptConfig,
+        true
+      );
+      // 4. add new key to previous holders
+      const shareConfig: ShareConfig = {
+        permissionsRegistryContractAddress: refs.RegistryContractAddress,
+        bundlerRpcUrl: refs.BundlerRpcUrl,
+      };
+      await shareData(
+        result.dataIdentifier,
+        walletClient as any,
+        previousHoldersAddresses,
+        shareConfig,
+        authorization as any,
+        true,
+      );
+      // 5. refresh data
+      setState(s => ({
+        ...s,
+        isUpdating: false,
+        updateSuccess: true,
+        selectedKey: null,
+        data: s.data?.map(item => 
+          item.keyIdentifier === key.keyIdentifier 
+            ? { ...item, keyIdentifier: result.dataIdentifier }
+            : item
+        ) || null
+      }));
+    } catch (err) {
+      console.error('Error updating key:', err);
+      setState(s => ({ 
+        ...s, 
+        isUpdating: false,
+        updateError: err instanceof Error ? err.message : "An error occurred while updating the key."
+      }));
+    }
+  };
+
   if (state.loading) return (
     <div className="flex items-center h-full w-full justify-center">
       Loading
@@ -281,7 +382,7 @@ export function ManageSecretsTab() {
                     {state.menuOpenIdx === idx && (
                       <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* update logic */ }}>Update</button>
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null, updatePopupOpen: true, selectedKey: row })); }}>Update</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* share logic */ }}>Share</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleDelete(row); }}>Delete</button>
                       </div>
@@ -317,6 +418,21 @@ export function ManageSecretsTab() {
         isDeleting={state.isDeleting}
         deleteSuccess={state.deleteSuccess}
         error={state.deleteError || undefined}
+      />
+      <UpdatePopup
+        isOpen={state.updatePopupOpen}
+        onClose={() => setState(s => ({ 
+          ...s, 
+          updatePopupOpen: false, 
+          updateSuccess: false, 
+          updateError: null,
+          selectedKey: null
+        }))}
+        onUpdate={handleUpdate}
+        isUpdating={state.isUpdating}
+        updateSuccess={state.updateSuccess}
+        error={state.updateError || undefined}
+        selectedKey={state.selectedKey!}
       />
     </>
   );
