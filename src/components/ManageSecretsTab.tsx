@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import { InfoPopup, KeyInfo } from "./info-popup";
+import { decrypt, type DecryptConfig, postProcess } from "keypo-sdk";
+import refs from "../../public/refs.json";
+import { ethers } from "ethers";
 
 // Utility to truncate a string
 function truncate(str?: string, len = 15) {
@@ -17,6 +20,10 @@ type KeyData = {
 
 export function ManageSecretsTab() {
   const { user } = usePrivy();
+  const { wallets } = useWallets();
+  const userWallet = wallets.find(
+    (wallet) => wallet.walletClientType === "privy"
+  );
   const [state, setState] = useState({
     data: null as KeyData[] | null,
     loading: false,
@@ -24,7 +31,22 @@ export function ManageSecretsTab() {
     copied: { idx: -1, field: '' } as { idx: number; field: string },
     popupOpen: false,
     popupData: null as KeyInfo | null,
+    menuOpenIdx: null as number | null,
+    ethersProvider: null as ethers.providers.Web3Provider | null,
+    ethersSigner: null as ethers.Signer | null,
   });
+
+  useEffect(() => {
+    const setupProvider = async () => {
+      if (userWallet) {
+        const privyProvider = await userWallet.getEthereumProvider();
+        const ethersProvider = new ethers.providers.Web3Provider(privyProvider);
+        const ethersSigner = ethersProvider.getSigner();
+        setState(s => ({ ...s, ethersProvider, ethersSigner }));
+      }
+    };
+    setupProvider();
+  }, [userWallet]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -44,6 +66,32 @@ export function ManageSecretsTab() {
     navigator.clipboard.writeText(text);
     setState(s => ({ ...s, copied: { idx, field } }));
     setTimeout(() => setState(s => ({ ...s, copied: { idx: -1, field: '' } })), 1200);
+  };
+
+  const handleView = async (row: KeyData) => {
+    console.log('View key:', row);
+    if (!state.ethersSigner || !row.keyIdentifier) return;
+    // TODO: Set up decrypt config
+    const ONE_HOUR_FROM_NOW = new Date(
+      Date.now() + 1000 * 60 * 60,
+    ).toISOString();
+    const config: DecryptConfig = {
+      registryContractAddress: refs.RegistryContractAddress,
+      chain: refs.Chain,
+      expiration: ONE_HOUR_FROM_NOW,
+      apiUrl: refs.KeypoApiUrl,
+    };
+    // TODO: Decrypt data
+    const result = await decrypt(
+      row.keyIdentifier,
+      state.ethersSigner,
+      config,
+      true,
+    );
+    console.log('Decrypted data:', result);
+    // TODO: Post-process data
+    const decryptedDataString = postProcess(result.decryptedData, result.metadata);
+    console.log('Decrypted data string:', decryptedDataString);
   };
 
   if (state.loading) return (
@@ -142,7 +190,25 @@ export function ManageSecretsTab() {
                     ...
                   </button>
                 </td>
-                <td className="px-2 py-2 text-center align-middle w-20">...</td>
+                <td className="px-2 py-2 text-center align-middle w-20 relative">
+                  <div className="relative inline-block text-left">
+                    <button
+                      className="text-primary hover:text-foreground font-bold text-lg px-2 py-1 rounded"
+                      onClick={() => setState(s => ({ ...s, menuOpenIdx: s.menuOpenIdx === idx ? null : idx }))}
+                      aria-label="Manage Key Menu"
+                    >
+                      ...
+                    </button>
+                    {state.menuOpenIdx === idx && (
+                      <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* update logic */ }}>Update</button>
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* share logic */ }}>Share</button>
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* delete logic */ }}>Delete</button>
+                      </div>
+                    )}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
