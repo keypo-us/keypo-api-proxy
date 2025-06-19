@@ -2,20 +2,42 @@
 
 import React, { useState } from "react";
 import { useWalletClient } from "../components/WalletClientProvider";
-import { preProcess, encrypt, type EncryptConfig } from "keypo-sdk";
+import { preProcess, encrypt, type EncryptConfig, getDataInfo } from "keypo-sdk";
 import refs from "../../public/refs.json";
+import { UploadPopup } from "./upload-popup";
+
+interface UploadState {
+  form: { name: string; value: string };
+  isUploading: boolean;
+  showPopup: boolean;
+  uploadData: {
+    name: string;
+    dataIdentifier?: string;
+    dataCid?: string;
+    dataContractAddress?: string;
+  } | null;
+}
 
 export function UploadSecretsTab() {
   const { walletClient, authorization } = useWalletClient();
-  const [form, setForm] = useState({ name: "", value: "" });
+  const [state, setState] = useState<UploadState>({
+    form: { name: "", value: "" },
+    isUploading: false,
+    showPopup: false,
+    uploadData: null,
+  });
 
   // Function to handle uploading the secret
   const uploadSecret = async (name: string, value: string) => {
     try {
+      console.log("Starting upload process...");
+      setState(prev => ({ ...prev, isUploading: true, showPopup: true }));
+      
       if (!walletClient || !authorization) {
         throw new Error("Wallet client or authorization is not ready.");
       }
       // 1. Pre-process data
+      console.log("Pre-processing data...");
       const { dataOut, metadataOut } = await preProcess(
         value,
         name,
@@ -34,6 +56,7 @@ export function UploadSecretsTab() {
         bundlerRpcUrl: bundlerRpcUrl || "",
       };
       // 3. Encrypt data
+      console.log("Encrypting data...");
       const result = await encrypt(
         dataOut,
         walletClient as any,
@@ -42,15 +65,31 @@ export function UploadSecretsTab() {
         config,
         true
       );
-      console.log("result", result);
+
+      // 4. Get data info
+      const dataInfo = await getDataInfo(result.dataIdentifier, true, refs.KeypoApiUrl);
+
+      setState(prev => ({
+        ...prev,
+        uploadData: {
+          name,
+          dataIdentifier: result.dataIdentifier,
+          dataCid: result.dataCID,
+          dataContractAddress: dataInfo.dataContractAddress,
+        },
+        form: { name: "", value: "" },
+      }));
     } catch (err) {
       console.error("Upload secret error:", err);
+      setState(prev => ({ ...prev, showPopup: false }));
+    } finally {
+      setState(prev => ({ ...prev, isUploading: false }));
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    uploadSecret(form.name, form.value);
+    uploadSecret(state.form.name, state.form.value);
   };
 
   return (
@@ -63,8 +102,8 @@ export function UploadSecretsTab() {
           <input
             id="secret-name"
             type="text"
-            value={form.name}
-            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+            value={state.form.name}
+            onChange={e => setState(prev => ({ ...prev, form: { ...prev.form, name: e.target.value } }))}
             className="px-3 py-2 rounded border border-primary bg-black text-foreground focus:outline-none focus:ring-2 focus:ring-primary flex-grow min-w-0 max-w-full text-sm w-full"
             placeholder="Enter secret name"
             required
@@ -77,8 +116,8 @@ export function UploadSecretsTab() {
           <input
             id="secret-value"
             type="text"
-            value={form.value}
-            onChange={e => setForm(f => ({ ...f, value: e.target.value }))}
+            value={state.form.value}
+            onChange={e => setState(prev => ({ ...prev, form: { ...prev.form, value: e.target.value } }))}
             className="px-3 py-2 rounded border border-primary bg-black text-foreground focus:outline-none focus:ring-2 focus:ring-primary flex-grow min-w-0 max-w-full text-sm w-full"
             placeholder="Enter secret value"
             required
@@ -91,6 +130,13 @@ export function UploadSecretsTab() {
           Upload Secret
         </button>
       </form>
+
+      <UploadPopup
+        isOpen={state.showPopup}
+        onClose={() => setState(prev => ({ ...prev, showPopup: false, uploadData: null }))}
+        isUploading={state.isUploading}
+        uploadData={state.uploadData || undefined}
+      />
     </div>
   );
 } 
