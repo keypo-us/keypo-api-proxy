@@ -145,9 +145,9 @@ export function ManageSecretsTab() {
 
   return (
     <>
-      <div className="flex-1 w-full h-full min-h-0">
-        <table className="w-full border-collapse text-xs table-fixed">
-          <thead>
+      <div className="flex-1 w-full h-full min-h-0 overflow-auto">
+        <table className="w-full border-collapse text-xs table-fixed relative">
+          <thead className="sticky top-0 bg-background z-10">
             <tr className="bg-background text-primary">
               <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key Name</th>
               <th className="px-4 py-2 border-b border-r border-primary text-left align-middle w-1/3">Key ID</th>
