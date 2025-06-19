@@ -52,6 +52,8 @@ export function ManageSecretsTab() {
     updateSuccess: false,
     updateError: null as string | null,
     selectedKey: null as KeyData | null,
+    currentValue: null as string | null,
+    isRetrievingCurrentValue: false,
   });
 
   useEffect(() => {
@@ -179,6 +181,41 @@ export function ManageSecretsTab() {
     }
   };
 
+  const handleOpenUpdate = async (row: KeyData) => {
+    console.log('Open update for key:', row);
+    if (!state.ethersSigner || !row.keyIdentifier) return;
+    
+    setState(s => ({ 
+      ...s, 
+      updatePopupOpen: true, 
+      selectedKey: row,
+      currentValue: null,
+      updateError: null,
+      isRetrievingCurrentValue: true
+    }));
+    
+    try {
+      const ONE_HOUR_FROM_NOW = new Date(Date.now() + 1000 * 60 * 60).toISOString();
+      const config: DecryptConfig = {
+        registryContractAddress: refs.RegistryContractAddress,
+        chain: refs.Chain,
+        expiration: ONE_HOUR_FROM_NOW,
+        apiUrl: refs.KeypoApiUrl,
+      };
+      const result = await decrypt(row.keyIdentifier, state.ethersSigner, config, true);
+      const decryptedDataString = postProcess(result.decryptedData, result.metadata);
+      setState(s => ({ ...s, currentValue: String(decryptedDataString), isRetrievingCurrentValue: false }));
+    } catch (err) {
+      console.error('Error getting current value:', err);
+      setState(s => ({ 
+        ...s, 
+        currentValue: "[Error retrieving current value]",
+        updateError: err instanceof Error ? err.message : "An error occurred while retrieving the current value.",
+        isRetrievingCurrentValue: false
+      }));
+    }
+  };
+
   const handleUpdate = async (value: string, key: KeyData) => {
     console.log('Update value:', value);
     console.log('Update key:', key);
@@ -200,8 +237,11 @@ export function ManageSecretsTab() {
     try {
       // 1. Get previous holders
       const previousHolders = await getUserDataByFile(key.keyIdentifier, refs.KeypoApiUrl);
-      const previousHoldersAddresses = previousHolders.map(holder => holder.fileAccessMinter);
-      console.log('Previous holders:', previousHolders);
+      const previousHoldersAddresses = previousHolders
+        .flatMap(holder => holder.fileAccessMinter ? [holder.fileAccessMinter] : [])
+        .filter(address => address.toLowerCase() !== userWallet?.address?.toLowerCase());
+      console.log('Previous holders addresses:', previousHoldersAddresses);
+
       // 2. Delete old key
       const deleteConfig: DeleteConfig = {
         permissionsRegistryContractAddress: refs.RegistryContractAddress,
@@ -214,6 +254,8 @@ export function ManageSecretsTab() {
         deleteConfig,
         true,
       );
+      console.log('Deleted old key');
+
       // 3. Create new key
       const apiUrl = refs.KeypoApiUrl;
       const permissionsValidatorAddress = refs.DefaultValidationContractAddress;
@@ -231,6 +273,7 @@ export function ManageSecretsTab() {
         true,
         { fileUseType: "key" }
       );
+      console.log('Pre-processed data');
       const result = await encrypt(
         dataOut,
         walletClient as any,
@@ -239,31 +282,48 @@ export function ManageSecretsTab() {
         encryptConfig,
         true
       );
-      // 4. add new key to previous holders
-      const shareConfig: ShareConfig = {
-        permissionsRegistryContractAddress: refs.RegistryContractAddress,
-        bundlerRpcUrl: refs.BundlerRpcUrl,
-      };
-      await shareData(
-        result.dataIdentifier,
-        walletClient as any,
-        previousHoldersAddresses,
-        shareConfig,
-        authorization as any,
-        true,
-      );
+      console.log('New key:', result);
+
+      // 4. Share with previous holders if there are any
+      if (previousHoldersAddresses.length > 0) {
+        console.log('Sharing with previous holders');
+        const shareConfig: ShareConfig = {
+          permissionsRegistryContractAddress: refs.RegistryContractAddress,
+          bundlerRpcUrl: refs.BundlerRpcUrl,
+        };
+        await shareData(
+          result.dataIdentifier,
+          walletClient as any,
+          previousHoldersAddresses,
+          shareConfig,
+          authorization as any,
+          true,
+        );
+      }
+      console.log('Shared with previous holders');
+
       // 5. refresh data
-      setState(s => ({
-        ...s,
-        isUpdating: false,
-        updateSuccess: true,
-        selectedKey: null,
-        data: s.data?.map(item => 
+      const updatedSelectedKey = {
+        ...key,
+        keyIdentifier: result.dataIdentifier
+      };
+
+      setState(s => {
+        const updatedData = s.data?.map((item: KeyData) => 
           item.keyIdentifier === key.keyIdentifier 
             ? { ...item, keyIdentifier: result.dataIdentifier }
             : item
-        ) || null
-      }));
+        ) || null;
+
+        return {
+          ...s,
+          isUpdating: false,
+          updateSuccess: true,
+          data: updatedData,
+          selectedKey: updatedSelectedKey,
+          currentValue: value
+        };
+      });
     } catch (err) {
       console.error('Error updating key:', err);
       setState(s => ({ 
@@ -382,7 +442,7 @@ export function ManageSecretsTab() {
                     {state.menuOpenIdx === idx && (
                       <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null, updatePopupOpen: true, selectedKey: row })); }}>Update</button>
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleOpenUpdate(row); }}>Update</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* share logic */ }}>Share</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleDelete(row); }}>Delete</button>
                       </div>
@@ -426,13 +486,17 @@ export function ManageSecretsTab() {
           updatePopupOpen: false, 
           updateSuccess: false, 
           updateError: null,
-          selectedKey: null
+          selectedKey: null,
+          currentValue: null,
+          isRetrievingCurrentValue: false
         }))}
         onUpdate={handleUpdate}
         isUpdating={state.isUpdating}
         updateSuccess={state.updateSuccess}
         error={state.updateError || undefined}
         selectedKey={state.selectedKey!}
+        currentValue={state.currentValue || ''}
+        isRetrievingCurrentValue={state.isRetrievingCurrentValue}
       />
     </>
   );
