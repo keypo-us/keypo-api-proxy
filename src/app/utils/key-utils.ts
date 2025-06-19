@@ -16,7 +16,6 @@ export const getKeyDataByUser = async (
     const dataInfoMap = await list(minterAddress, true, refs.KeypoApiUrl);
     console.log("getKeyDataByUser dataInfoMap", dataInfoMap);
     const keyList = Object.values(dataInfoMap)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .filter((file: any) => {
         try {
           const userMeta = file.dataMetadata?.userMetaData ? JSON.parse(file.dataMetadata.userMetaData) : null;
@@ -25,7 +24,6 @@ export const getKeyDataByUser = async (
           return false;
         }
       })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .map((file: any) => ({
         keyIdentifier: file.dataIdentifier,
         keyContractAddress: file.dataContractAddress,

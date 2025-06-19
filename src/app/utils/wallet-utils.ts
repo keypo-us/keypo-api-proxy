@@ -1,8 +1,9 @@
+"use client";
+
 import { createWalletClient, custom, type Chain } from 'viem';
 import { baseSepolia } from 'viem/chains';
 import { KernelVersionToAddressesMap, KERNEL_V3_3 } from "@zerodev/sdk/constants";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getWalletClientAndAuthorization(userWallet: any, signAuthorization: any) {
   const kernelVersion = KERNEL_V3_3;
   const kernelAddresses = KernelVersionToAddressesMap[kernelVersion];
