@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import { InfoPopup, KeyInfo } from "./info-popup";
+import { ViewPopup } from "./view-popup";
 import { decrypt, type DecryptConfig, postProcess } from "keypo-sdk";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
@@ -34,6 +35,10 @@ export function ManageSecretsTab() {
     menuOpenIdx: null as number | null,
     ethersProvider: null as ethers.providers.Web3Provider | null,
     ethersSigner: null as ethers.Signer | null,
+    viewPopupOpen: false,
+    isRetrieving: false,
+    secretValue: null as string | null,
+    viewError: null as string | null,
   });
 
   useEffect(() => {
@@ -71,27 +76,51 @@ export function ManageSecretsTab() {
   const handleView = async (row: KeyData) => {
     console.log('View key:', row);
     if (!state.ethersSigner || !row.keyIdentifier) return;
-    // TODO: Set up decrypt config
-    const ONE_HOUR_FROM_NOW = new Date(
-      Date.now() + 1000 * 60 * 60,
-    ).toISOString();
-    const config: DecryptConfig = {
-      registryContractAddress: refs.RegistryContractAddress,
-      chain: refs.Chain,
-      expiration: ONE_HOUR_FROM_NOW,
-      apiUrl: refs.KeypoApiUrl,
-    };
-    // TODO: Decrypt data
-    const result = await decrypt(
-      row.keyIdentifier,
-      state.ethersSigner,
-      config,
-      true,
-    );
-    console.log('Decrypted data:', result);
-    // TODO: Post-process data
-    const decryptedDataString = postProcess(result.decryptedData, result.metadata);
-    console.log('Decrypted data string:', decryptedDataString);
+    
+    setState(s => ({ 
+      ...s, 
+      viewPopupOpen: true, 
+      isRetrieving: true, 
+      secretValue: null, 
+      viewError: null 
+    }));
+    
+    try {
+      // TODO: Set up decrypt config
+      const ONE_HOUR_FROM_NOW = new Date(
+        Date.now() + 1000 * 60 * 60,
+      ).toISOString();
+      const config: DecryptConfig = {
+        registryContractAddress: refs.RegistryContractAddress,
+        chain: refs.Chain,
+        expiration: ONE_HOUR_FROM_NOW,
+        apiUrl: refs.KeypoApiUrl,
+      };
+      // TODO: Decrypt data
+      const result = await decrypt(
+        row.keyIdentifier,
+        state.ethersSigner,
+        config,
+        true,
+      );
+      console.log('Decrypted data:', result);
+      // TODO: Post-process data
+      const decryptedDataString = postProcess(result.decryptedData, result.metadata);
+      console.log('Decrypted data string:', decryptedDataString);
+      
+      setState(s => ({ 
+        ...s, 
+        isRetrieving: false, 
+        secretValue: String(decryptedDataString) 
+      }));
+    } catch (err) {
+      console.error('Decrypt error:', err);
+      setState(s => ({ 
+        ...s, 
+        isRetrieving: false, 
+        viewError: err instanceof Error ? err.message : "An error occurred while retrieving the secret." 
+      }));
+    }
   };
 
   if (state.loading) return (
@@ -215,6 +244,18 @@ export function ManageSecretsTab() {
         </table>
       </div>
       <InfoPopup open={state.popupOpen} onClose={() => setState(s => ({ ...s, popupOpen: false }))} keyData={state.popupData || {}} />
+      <ViewPopup
+        isOpen={state.viewPopupOpen}
+        onClose={() => setState(s => ({ 
+          ...s, 
+          viewPopupOpen: false, 
+          secretValue: null, 
+          viewError: null 
+        }))}
+        isRetrieving={state.isRetrieving}
+        secretValue={state.secretValue || undefined}
+        error={state.viewError || undefined}
+      />
     </>
   );
 }
