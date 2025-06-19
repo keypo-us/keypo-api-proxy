@@ -6,6 +6,7 @@ import { InfoPopup, KeyInfo } from "./info-popup";
 import { ViewPopup } from "./view-popup";
 import { DeletePopup } from "./delete-popup";
 import { UpdatePopup } from "./update-popup";
+import { SharePopup } from "./share-popup";
 import { decrypt, type DecryptConfig, deleteData, type DeleteConfig, postProcess, encrypt, type EncryptConfig, preProcess, shareData, type ShareConfig } from "keypo-sdk";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
@@ -54,6 +55,10 @@ export function ManageSecretsTab() {
     selectedKey: null as KeyData | null,
     currentValue: null as string | null,
     isRetrievingCurrentValue: false,
+    sharePopupOpen: false,
+    isSharing: false,
+    shareSuccess: false,
+    shareError: null as string | null,
   });
 
   useEffect(() => {
@@ -334,6 +339,85 @@ export function ManageSecretsTab() {
     }
   };
 
+  const handleShare = async (address: string, dataIdentifier: string) => {
+    if (!walletClient || !authorization || !dataIdentifier) {
+      setState(s => ({ 
+        ...s, 
+        shareError: "Wallet client or authorization or key identifier is not ready." 
+      }));
+      return;
+    }
+    
+    let walletAddress = '';
+    try {
+      const checkEmail = await fetch('/api/getEmail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: address })
+      });
+      const checkEmailData = await checkEmail.json();
+      console.log('getEmail API response:', checkEmailData);
+      if (checkEmailData.walletAddress === '') {
+        const pregenerate = await fetch('/api/pregenerate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: address })
+        });
+        const pregenerateData = await pregenerate.json();
+        console.log('pregenerate API response:', pregenerateData);
+
+        const walletAccount = pregenerateData.user.linked_accounts.find(
+          (acc: any) => acc.type === 'wallet' && acc.chain_type === 'ethereum'
+        );
+        walletAddress = walletAccount ? walletAccount.address : '';
+        console.log('Wallet address:', walletAddress);
+      } else {
+        walletAddress = checkEmailData.walletAddress;
+        console.log('Wallet address (from getEmail):', walletAddress);
+      }
+    } catch (err) {
+      console.error('Error calling getEmail or pregenerate API:', err);
+    }
+    console.log('Wallet address:', walletAddress);
+    console.log('Data identifier:', dataIdentifier);
+
+    setState(s => ({ 
+      ...s, 
+      isSharing: true, 
+      shareSuccess: false,
+      shareError: null 
+    }));
+
+    try {
+      const shareConfig: ShareConfig = {
+        permissionsRegistryContractAddress: refs.RegistryContractAddress,
+        bundlerRpcUrl: refs.BundlerRpcUrl,
+      };
+
+      await shareData(
+        dataIdentifier,
+        walletClient as any,
+        [walletAddress],
+        shareConfig,
+        authorization as any,
+        true,
+      );
+
+      setState(s => ({ 
+        ...s, 
+        isSharing: false, 
+        shareSuccess: true 
+      }));
+    } catch (err) {
+      console.error('Share error:', err);
+      setState(s => ({ 
+        ...s, 
+        isSharing: false,
+        shareError: err instanceof Error ? err.message : "An error occurred while sharing the key."
+      }));
+    }
+  };
+
   if (state.loading) return (
     <div className="flex items-center h-full w-full justify-center">
       Loading
@@ -443,7 +527,7 @@ export function ManageSecretsTab() {
                       <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleOpenUpdate(row); }}>Update</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* share logic */ }}>Share</button>
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null, sharePopupOpen: true, selectedKey: row })); }}>Share</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleDelete(row); }}>Delete</button>
                       </div>
                     )}
@@ -497,6 +581,21 @@ export function ManageSecretsTab() {
         selectedKey={state.selectedKey!}
         currentValue={state.currentValue || ''}
         isRetrievingCurrentValue={state.isRetrievingCurrentValue}
+      />
+      <SharePopup
+        isOpen={state.sharePopupOpen}
+        onClose={() => setState(s => ({ 
+          ...s, 
+          sharePopupOpen: false, 
+          shareSuccess: false, 
+          shareError: null,
+          selectedKey: null
+        }))}
+        onShare={(address) => handleShare(address, state.selectedKey!.keyIdentifier!)}
+        isSharing={state.isSharing}
+        shareSuccess={state.shareSuccess}
+        error={state.shareError || undefined}
+        selectedKey={state.selectedKey!}
       />
     </>
   );
