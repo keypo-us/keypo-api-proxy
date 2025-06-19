@@ -7,6 +7,7 @@ import { ViewPopup } from "./view-popup";
 import { DeletePopup } from "./delete-popup";
 import { UpdatePopup } from "./update-popup";
 import { SharePopup } from "./share-popup";
+import { HudFrame } from "./hud-frame";
 import { decrypt, type DecryptConfig, deleteData, type DeleteConfig, postProcess, encrypt, type EncryptConfig, preProcess, shareData, type ShareConfig } from "keypo-sdk";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
@@ -59,6 +60,8 @@ export function ManageSecretsTab() {
     isSharing: false,
     shareSuccess: false,
     shareError: null as string | null,
+    unauthorizedPopupOpen: false,
+    sharedUsers: [] as string[],
   });
 
   useEffect(() => {
@@ -144,6 +147,11 @@ export function ManageSecretsTab() {
   };
 
   const handleDelete = async (row: KeyData) => {
+    if (!checkOwnership(row)) {
+      handleUnauthorizedAction();
+      return;
+    }
+
     console.log('Delete key:', row);
     if (!walletClient || !authorization || !row.keyIdentifier) return;
     
@@ -187,6 +195,11 @@ export function ManageSecretsTab() {
   };
 
   const handleOpenUpdate = async (row: KeyData) => {
+    if (!checkOwnership(row)) {
+      handleUnauthorizedAction();
+      return;
+    }
+
     console.log('Open update for key:', row);
     if (!state.ethersSigner || !row.keyIdentifier) return;
     
@@ -340,6 +353,11 @@ export function ManageSecretsTab() {
   };
 
   const handleShare = async (address: string, dataIdentifier: string) => {
+    if (!checkOwnership(state.selectedKey!)) {
+      handleUnauthorizedAction();
+      return;
+    }
+
     if (!walletClient || !authorization || !dataIdentifier) {
       setState(s => ({ 
         ...s, 
@@ -416,6 +434,54 @@ export function ManageSecretsTab() {
         shareError: err instanceof Error ? err.message : "An error occurred while sharing the key."
       }));
     }
+  };
+
+  const handleListUsers = async (dataIdentifier: string) => {
+    // For now, this just sets a hardcoded list of users.
+    // In the future, you can add logic here to fetch users from your backend.
+    const currentHolders = await getUserDataByFile(dataIdentifier, refs.KeypoApiUrl);
+    const currentHoldersAddresses = currentHolders
+      .flatMap(holder => holder.fileAccessMinter ? [holder.fileAccessMinter] : [])
+      .filter(address => address.toLowerCase() !== user?.wallet?.address?.toLowerCase());
+    console.log('Current holders addresses:', currentHoldersAddresses);
+    const emailHolders: string[] = [];
+    try {
+      for (const address of currentHoldersAddresses) {
+        const res = await fetch('/api/getWallets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address }),
+        });
+        const data = await res.json();
+        const emailAccount = data.linked_accounts?.find(
+          (acc: any) => acc.type === 'email'
+        );
+        if (emailAccount) {
+          emailHolders.push(emailAccount.address);
+        }
+        else {
+          emailHolders.push(address);
+        }
+      }
+    } catch (err) {
+      console.error('Error calling getWallets API:', err);
+    }
+    setState(s => ({
+      ...s,
+      sharedUsers: emailHolders,
+    }));
+  };
+
+  const checkOwnership = (key: KeyData) => {
+    return key.owner?.toLowerCase() === user?.wallet?.address?.toLowerCase();
+  };
+
+  const handleUnauthorizedAction = () => {
+    setState(s => ({ 
+      ...s, 
+      unauthorizedPopupOpen: true,
+      menuOpenIdx: null 
+    }));
   };
 
   if (state.loading) return (
@@ -589,14 +655,38 @@ export function ManageSecretsTab() {
           sharePopupOpen: false, 
           shareSuccess: false, 
           shareError: null,
-          selectedKey: null
+          selectedKey: null,
+          sharedUsers: [],
         }))}
         onShare={(address) => handleShare(address, state.selectedKey!.keyIdentifier!)}
         isSharing={state.isSharing}
         shareSuccess={state.shareSuccess}
         error={state.shareError || undefined}
         selectedKey={state.selectedKey!}
+        onListUsers={() => handleListUsers(state.selectedKey!.keyIdentifier!)}
+        sharedUsers={state.sharedUsers}
       />
+      {state.unauthorizedPopupOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <HudFrame className="w-full max-w-md mx-4">
+            <div className="relative p-6">
+              <button
+                onClick={() => setState(s => ({ ...s, unauthorizedPopupOpen: false }))}
+                className="absolute top-2 right-2 text-primary hover:text-foreground"
+                aria-label="Close"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <div className="text-center space-y-4">
+                <h3 className="text-red-400 font-bold text-lg">Unauthorized Action</h3>
+                <p className="text-foreground text-sm">You are not the owner of this key.</p>
+              </div>
+            </div>
+          </HudFrame>
+        </div>
+      )}
     </>
   );
 }

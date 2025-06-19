@@ -14,28 +14,47 @@ interface SharePopupProps {
     keyName?: string;
     keyIdentifier?: string;
   };
+  onListUsers: () => void;
+  sharedUsers: string[];
 }
 
-export function SharePopup({ 
-  isOpen, 
-  onClose, 
-  onShare, 
-  isSharing, 
-  shareSuccess, 
+export function SharePopup({
+  isOpen,
+  onClose,
+  onShare,
+  isSharing,
+  shareSuccess,
   error,
-  selectedKey 
+  selectedKey,
+  onListUsers,
+  sharedUsers,
 }: SharePopupProps) {
-  const [address, setAddress] = useState("");
+  const [state, setState] = useState({
+    address: "",
+    isDropdownOpen: false,
+    searchQuery: "",
+  });
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (address.trim()) {
-      onShare(address.trim());
-      setAddress(""); // Reset the input after submission
+    if (state.address.trim()) {
+      onShare(state.address.trim());
+      setState((s) => ({ ...s, address: "" })); // Reset the input after submission
     }
   };
+
+  const handleToggleDropdown = () => {
+    if (!state.isDropdownOpen) {
+      onListUsers();
+    }
+    setState((s) => ({ ...s, isDropdownOpen: !s.isDropdownOpen, searchQuery: "" }));
+  };
+
+  const filteredUsers = sharedUsers.filter((email) =>
+    email.toLowerCase().includes(state.searchQuery.toLowerCase())
+  );
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -64,11 +83,60 @@ export function SharePopup({
                     <span className="font-bold text-primary whitespace-nowrap">Data ID:</span>
                     <span className="text-foreground font-mono">{selectedKey?.keyIdentifier}</span>
                   </div>
-                  <div>
+                  
+                  <div className="relative mt-4">
+                    <button
+                      type="button"
+                      onClick={handleToggleDropdown}
+                      className="w-full px-3 py-2 text-left rounded border border-primary bg-black text-primary hover:text-foreground transition-colors flex items-center justify-between"
+                    >
+                      <span>Users with access</span>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2}
+                        stroke="currentColor"
+                        className={`w-4 h-4 transition-transform ${state.isDropdownOpen ? 'rotate-180' : ''}`}
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                    
+                    {state.isDropdownOpen && (
+                      <div className="absolute w-full mt-1 bg-black border border-primary rounded shadow-lg z-10">
+                        <div className="p-2">
+                          <input
+                            type="text"
+                            placeholder="Search users..."
+                            value={state.searchQuery}
+                            onChange={(e) => setState({ ...state, searchQuery: e.target.value })}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full px-2 py-1 rounded border border-primary bg-black text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                          />
+                        </div>
+                        <div className="max-h-32 overflow-y-auto">
+                          {filteredUsers.length > 0 ? (
+                            filteredUsers.map((email, index) => (
+                              <div key={index} className="px-3 py-2 text-foreground hover:bg-primary/20">
+                                {email}
+                              </div>
+                            ))
+                          ) : (
+                            <div className="px-3 py-2 text-foreground text-sm">
+                              {sharedUsers.length === 0 ? 'No other users have access.' : 'No matching users found.'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-4">
                     <input
                       type="text"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
+                      value={state.address}
+                      onChange={(e) => setState({ ...state, address: e.target.value })}
                       className="w-full px-3 py-2 rounded border border-primary bg-black text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="Enter email address"
                       required
