@@ -3,8 +3,20 @@
 import React, { useState } from "react";
 import { useWalletClient } from "../components/WalletClientProvider";
 import { preProcess, encrypt, type EncryptConfig, getDataInfo } from "keypo-sdk";
+import { getKeyDataByUser } from "../app/utils/key-utils";
 import refs from "../../public/refs.json";
 import { UploadPopup } from "./upload-popup";
+import { useWallets } from "@privy-io/react-auth";
+
+interface KeyData {
+  keyIdentifier: string;
+  keyContractAddress: string;
+  keyName?: string;
+  owner?: string;
+  id?: string;
+  keyCID?: string;
+  keyMetadata?: string;
+}
 
 interface UploadState {
   form: { name: string; value: string };
@@ -16,10 +28,15 @@ interface UploadState {
     dataCid?: string;
     dataContractAddress?: string;
   } | null;
+  error?: string;
 }
 
 export function UploadSecretsTab() {
   const { walletClient, authorization } = useWalletClient();
+  const { wallets } = useWallets();
+  const userWallet = wallets.find(
+    (wallet) => wallet.walletClientType === "privy"
+  );
   const [state, setState] = useState<UploadState>({
     form: { name: "", value: "" },
     isUploading: false,
@@ -30,14 +47,25 @@ export function UploadSecretsTab() {
   // Function to handle uploading the secret
   const uploadSecret = async (name: string, value: string) => {
     try {
-      console.log("Starting upload process...");
-      setState(prev => ({ ...prev, isUploading: true, showPopup: true }));
+      setState(prev => ({ ...prev, isUploading: true, showPopup: true, error: undefined }));
       
-      if (!walletClient || !authorization) {
-        throw new Error("Wallet client or authorization is not ready.");
+      if (!walletClient || !authorization || !userWallet?.address) {
+        throw new Error("Wallet client or authorization or user wallet address is not ready.");
       }
+
+      // Check if name already exists
+      const existingKeys = await getKeyDataByUser(userWallet?.address);
+      console.log("Existing keys:", existingKeys);
+      const nameExists = existingKeys.some((key: KeyData) => 
+        key.keyName === name && 
+        key.owner === "Me"
+      );
+      
+      if (nameExists) {
+        throw new Error(`A secret with the name "${name}" already exists. Please choose a different name.`);
+      }
+
       // 1. Pre-process data
-      console.log("Pre-processing data...");
       const { dataOut, metadataOut } = await preProcess(
         value,
         name,
@@ -56,7 +84,6 @@ export function UploadSecretsTab() {
         bundlerRpcUrl: bundlerRpcUrl || "",
       };
       // 3. Encrypt data
-      console.log("Encrypting data...");
       const result = await encrypt(
         dataOut,
         walletClient as any,
@@ -81,7 +108,11 @@ export function UploadSecretsTab() {
       }));
     } catch (err) {
       console.error("Upload secret error:", err);
-      setState(prev => ({ ...prev, showPopup: false }));
+      setState(prev => ({ 
+        ...prev, 
+        showPopup: true, 
+        error: err instanceof Error ? err.message : "An error occurred while uploading the secret." 
+      }));
     } finally {
       setState(prev => ({ ...prev, isUploading: false }));
     }
@@ -133,9 +164,10 @@ export function UploadSecretsTab() {
 
       <UploadPopup
         isOpen={state.showPopup}
-        onClose={() => setState(prev => ({ ...prev, showPopup: false, uploadData: null }))}
+        onClose={() => setState(prev => ({ ...prev, showPopup: false, uploadData: null, error: undefined }))}
         isUploading={state.isUploading}
         uploadData={state.uploadData || undefined}
+        error={state.error}
       />
     </div>
   );

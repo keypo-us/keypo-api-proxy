@@ -7,6 +7,7 @@ interface UploadPopupProps {
   isOpen: boolean;
   onClose: () => void;
   isUploading: boolean;
+  error?: string;
   uploadData?: {
     name: string;
     dataIdentifier?: string;
@@ -15,8 +16,8 @@ interface UploadPopupProps {
   };
 }
 
-export function UploadPopup({ isOpen, onClose, isUploading, uploadData }: UploadPopupProps) {
-  console.log("UploadPopup props:", { isOpen, isUploading, uploadData });
+export function UploadPopup({ isOpen, onClose, isUploading, uploadData, error }: UploadPopupProps) {
+  console.log("UploadPopup props:", { isOpen, isUploading, uploadData, error });
   
   if (!isOpen) return null;
 
@@ -41,30 +42,38 @@ export function UploadPopup({ isOpen, onClose, isUploading, uploadData }: Upload
                   <span className="animate-[dots_1s_infinite]" style={{ animationDelay: '0.66s' }}>.</span>
                 </span>
               </div>
+            ) : error ? (
+              <div className="text-center">
+                <div className="text-red-500 text-base font-bold mb-2">Error</div>
+                <div className="text-red-400 text-sm">{error}</div>
+              </div>
             ) : uploadData ? (
-              <div className="space-y-2 text-sm">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-primary whitespace-nowrap">Name:</span>
-                  <span className="text-foreground">{uploadData.name}</span>
+              <div className="space-y-4">
+                <div className="text-center text-base font-bold text-green-500">Upload successful!</div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-primary whitespace-nowrap">Name:</span>
+                    <span className="text-foreground">{uploadData.name}</span>
+                  </div>
+                  {uploadData.dataIdentifier && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-primary whitespace-nowrap">Data ID:</span>
+                      <span className="text-foreground font-mono">{uploadData.dataIdentifier}</span>
+                    </div>
+                  )}
+                  {uploadData.dataCid && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-primary whitespace-nowrap">Data Location:</span>
+                      <span className="text-foreground font-mono">{uploadData.dataCid}</span>
+                    </div>
+                  )}
+                  {uploadData.dataContractAddress && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-primary whitespace-nowrap">Data Smart Contract Address:</span>
+                      <span className="text-foreground font-mono">{uploadData.dataContractAddress}</span>
+                    </div>
+                  )}
                 </div>
-                {uploadData.dataIdentifier && (
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-primary whitespace-nowrap">Data ID:</span>
-                    <span className="text-foreground font-mono">{uploadData.dataIdentifier}</span>
-                  </div>
-                )}
-                {uploadData.dataCid && (
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-primary whitespace-nowrap">Data Location:</span>
-                    <span className="text-foreground font-mono">{uploadData.dataCid}</span>
-                  </div>
-                )}
-                {uploadData.dataContractAddress && (
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-primary whitespace-nowrap">Data Smart Contract Address:</span>
-                    <span className="text-foreground font-mono">{uploadData.dataContractAddress}</span>
-                  </div>
-                )}
               </div>
             ) : null}
           </div>
