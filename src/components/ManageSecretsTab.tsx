@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { useWalletClient } from "../components/WalletClientProvider";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import { InfoPopup, KeyInfo } from "./info-popup";
 import { ViewPopup } from "./view-popup";
-import { decrypt, type DecryptConfig, postProcess } from "keypo-sdk";
+import { DeletePopup } from "./delete-popup";
+import { decrypt, type DecryptConfig, deleteData, type DeleteConfig, postProcess } from "keypo-sdk";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
 
@@ -25,6 +27,7 @@ export function ManageSecretsTab() {
   const userWallet = wallets.find(
     (wallet) => wallet.walletClientType === "privy"
   );
+  const { walletClient, authorization } = useWalletClient();
   const [state, setState] = useState({
     data: null as KeyData[] | null,
     loading: false,
@@ -39,6 +42,10 @@ export function ManageSecretsTab() {
     isRetrieving: false,
     secretValue: null as string | null,
     viewError: null as string | null,
+    deletePopupOpen: false,
+    isDeleting: false,
+    deleteSuccess: false,
+    deleteError: null as string | null,
   });
 
   useEffect(() => {
@@ -119,6 +126,49 @@ export function ManageSecretsTab() {
         ...s, 
         isRetrieving: false, 
         viewError: err instanceof Error ? err.message : "An error occurred while retrieving the secret." 
+      }));
+    }
+  };
+
+  const handleDelete = async (row: KeyData) => {
+    console.log('Delete key:', row);
+    if (!walletClient || !authorization || !row.keyIdentifier) return;
+    
+    setState(s => ({ 
+      ...s, 
+      deletePopupOpen: true, 
+      isDeleting: true, 
+      deleteSuccess: false,
+      deleteError: null 
+    }));
+    
+    try {
+      const config: DeleteConfig = {
+        permissionsRegistryContractAddress: refs.RegistryContractAddress,
+        bundlerRpcUrl: refs.BundlerRpcUrl,
+      };
+
+      await deleteData(
+        row.keyIdentifier,
+        walletClient as any,
+        authorization as any,
+        config,
+        true,
+      );
+      
+      setState(s => ({ 
+        ...s, 
+        isDeleting: false, 
+        deleteSuccess: true,
+        data: s.data?.filter(item => item.keyIdentifier !== row.keyIdentifier) || null
+      }));
+
+    } catch (err) {
+      console.error('Delete error:', err);
+      setState(s => ({ 
+        ...s, 
+        isDeleting: false, 
+        deleteError: err instanceof Error ? err.message : "An error occurred while deleting the secret." 
       }));
     }
   };
@@ -233,7 +283,7 @@ export function ManageSecretsTab() {
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* update logic */ }}>Update</button>
                         <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* share logic */ }}>Share</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* delete logic */ }}>Delete</button>
+                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleDelete(row); }}>Delete</button>
                       </div>
                     )}
                   </div>
@@ -255,6 +305,18 @@ export function ManageSecretsTab() {
         isRetrieving={state.isRetrieving}
         secretValue={state.secretValue || undefined}
         error={state.viewError || undefined}
+      />
+      <DeletePopup
+        isOpen={state.deletePopupOpen}
+        onClose={() => setState(s => ({ 
+          ...s, 
+          deletePopupOpen: false, 
+          deleteSuccess: false, 
+          deleteError: null 
+        }))}
+        isDeleting={state.isDeleting}
+        deleteSuccess={state.deleteSuccess}
+        error={state.deleteError || undefined}
       />
     </>
   );
