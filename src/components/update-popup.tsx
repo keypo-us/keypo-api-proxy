@@ -175,6 +175,7 @@ export function UpdatePopup({ isOpen, onClose, onUpdate, isUpdating, updateSucce
                         onClick={() => handleCopy(selectedKey.keyName!, "keyName")}
                         title={copied === "keyName" ? "Copied!" : "Copy Key Name"}
                         aria-label="Copy Key Name"
+                        type="button"
                       >
                         {copied === "keyName" ? (
                           <span className="text-primary text-xs font-bold">Copied!</span>
@@ -191,6 +192,7 @@ export function UpdatePopup({ isOpen, onClose, onUpdate, isUpdating, updateSucce
                         onClick={() => handleCopy(selectedKey.keyIdentifier!, "keyIdentifier")}
                         title={copied === "keyIdentifier" ? "Copied!" : "Copy Data ID"}
                         aria-label="Copy Data ID"
+                        type="button"
                       >
                         {copied === "keyIdentifier" ? (
                           <span className="text-primary text-xs font-bold">Copied!</span>
@@ -207,6 +209,7 @@ export function UpdatePopup({ isOpen, onClose, onUpdate, isUpdating, updateSucce
                         onClick={() => handleCopy(currentValue, "currentValue")}
                         title={copied === "currentValue" ? "Copied!" : "Copy New Value"}
                         aria-label="Copy New Value"
+                        type="button"
                       >
                         {copied === "currentValue" ? (
                           <span className="text-primary text-xs font-bold">Copied!</span>
