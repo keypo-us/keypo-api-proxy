@@ -1,5 +1,5 @@
 import React from "react";
-import { HudFrame } from "./hud-frame";
+import { HudFrame } from "../hud-frame";
 
 export type KeyInfo = {
   keyName?: string;

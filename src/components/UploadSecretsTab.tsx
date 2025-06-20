@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { useWalletClient } from "../components/WalletClientProvider";
+import { useWalletClient } from "./auth/WalletClientProvider";
 import { preProcess, encrypt, getDataInfo } from "keypo-sdk";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import refs from "../../public/refs.json";
-import { UploadPopup } from "./upload-popup";
+import { UploadPopup } from "./popups/upload-popup";
 import { useWallets } from "@privy-io/react-auth";
 import { encryptConfig } from "../app/utils/key-types";
 

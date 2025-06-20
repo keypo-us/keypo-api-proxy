@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { useWalletClient } from "../components/WalletClientProvider";
+import { useWalletClient } from "./auth/WalletClientProvider";
 import { getKeyDataByUser, getUserDataByFile } from "../app/utils/key-utils";
-import { InfoPopup } from "./info-popup";
-import { ViewPopup } from "./view-popup";
-import { DeletePopup } from "./delete-popup";
-import { UpdatePopup } from "./update-popup";
-import { SharePopup } from "./share-popup";
+import { InfoPopup } from "./popups/info-popup";
+import { ViewPopup } from "./popups/view-popup";
+import { DeletePopup } from "./popups/delete-popup";
+import { UpdatePopup } from "./popups/update-popup";
+import { SharePopup } from "./popups/share-popup";
 import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData } from "keypo-sdk";
 import { decryptConfig, encryptConfig, deleteConfig, shareConfig } from "../app/utils/key-types";
 import refs from "../../public/refs.json";

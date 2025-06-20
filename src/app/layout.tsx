@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { PrivyWrapper } from "../components/auth/privy-provider";
-import { WalletClientProvider } from "../components/WalletClientProvider";
+import { WalletClientProvider } from "../components/auth/WalletClientProvider";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],

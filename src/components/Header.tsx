@@ -10,8 +10,18 @@ export function Header({ children, bottom }: HeaderProps) {
     <aside
       className="w-72 min-h-screen border-r border-primary bg-background flex flex-col items-center py-8 px-4 box-border"
     >
-      <div className="mb-8 font-bold text-xl text-primary tracking-widest">KEYPO</div>
-      <div className="mb-8 text-xs text-foreground/60 tracking-wide">Built by Keypo</div>
+      <div className="text-3xl font-bold text-primary mb-2 tracking-tighter text-center">DEV SECRETS MANAGER</div>
+      <div className="mb-8 text-xs text-foreground/60 tracking-wide">
+        Built by{' '}
+        <a
+          href="https://www.keypo.io"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary hover:underline"
+        >
+          Keypo
+        </a>
+      </div>
       <nav className="flex flex-col gap-4 w-full flex-1">
         {children}
       </nav>

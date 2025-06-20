@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { HudFrame } from "./hud-frame";
+import { HudFrame } from "../hud-frame";
 
 interface DeletePopupProps {
   isOpen: boolean;

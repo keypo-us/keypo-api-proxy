@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { HudFrame } from "./hud-frame";
+import { HudFrame } from "../hud-frame";
 
 interface ViewPopupProps {
   isOpen: boolean;

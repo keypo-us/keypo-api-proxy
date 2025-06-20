@@ -7,7 +7,7 @@ import { ManageSecretsTab } from "../components/ManageSecretsTab";
 import { UseSecretsTab } from "../components/UseSecretsTab";
 import { ConnectWalletButton } from "../components/auth/connect-wallet-button";
 import { usePrivy } from "@privy-io/react-auth";
-import { LoginPopup } from "../components/login-popup";
+import { LoginPopup } from "../components/popups/login-popup";
 
 const TABS = [
   { key: "upload", label: "Upload Secrets", component: <UploadSecretsTab /> },

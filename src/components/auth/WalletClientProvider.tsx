@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { usePrivy, useSignAuthorization, useWallets } from "@privy-io/react-auth";
-import { getWalletClientAndAuthorization } from "../app/utils/wallet-utils";
+import { getWalletClientAndAuthorization } from "../../app/utils/wallet-utils";
 
 export const WalletClientContext = createContext({
   walletClient: null,
