@@ -33,6 +33,7 @@ export const getKeyDataByUser = async (
         ownerAddress: file.owner,
       }));
     console.log("getKeyDataByUser keyList", keyList);
+    console.log("HELLO!");
 
     // Replace owner with email or 'Me' if applicable
     const updatedKeyList = await Promise.all(
