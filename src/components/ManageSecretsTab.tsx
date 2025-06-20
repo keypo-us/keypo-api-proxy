@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useWalletClient } from "../components/WalletClientProvider";
 import { getKeyDataByUser, getUserDataByFile } from "../app/utils/key-utils";
-import { InfoPopup, KeyInfo } from "./info-popup";
+import { InfoPopup } from "./info-popup";
 import { ViewPopup } from "./view-popup";
 import { DeletePopup } from "./delete-popup";
 import { UpdatePopup } from "./update-popup";
 import { SharePopup } from "./share-popup";
-import { HudFrame } from "./hud-frame";
 import { decrypt, type DecryptConfig, deleteData, type DeleteConfig, postProcess, encrypt, type EncryptConfig, preProcess, shareData, type ShareConfig } from "keypo-sdk";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
@@ -22,6 +21,7 @@ type KeyData = {
   keyName?: string;
   keyIdentifier?: string;
   owner?: string;
+  ownerAddress?: string;
 };
 
 export function ManageSecretsTab() {
@@ -37,7 +37,7 @@ export function ManageSecretsTab() {
     error: null as string | null,
     copied: { idx: -1, field: '' } as { idx: number; field: string },
     popupOpen: false,
-    popupData: null as KeyInfo | null,
+    popupData: null as KeyData | null,
     menuOpenIdx: null as number | null,
     ethersProvider: null as ethers.providers.Web3Provider | null,
     ethersSigner: null as ethers.Signer | null,
@@ -60,8 +60,8 @@ export function ManageSecretsTab() {
     isSharing: false,
     shareSuccess: false,
     shareError: null as string | null,
-    unauthorizedPopupOpen: false,
     sharedUsers: [] as string[],
+    isLoadingUsers: false,
   });
 
   useEffect(() => {
@@ -147,11 +147,6 @@ export function ManageSecretsTab() {
   };
 
   const handleDelete = async (row: KeyData) => {
-    if (!checkOwnership(row)) {
-      handleUnauthorizedAction();
-      return;
-    }
-
     console.log('Delete key:', row);
     if (!walletClient || !authorization || !row.keyIdentifier) return;
     
@@ -195,11 +190,6 @@ export function ManageSecretsTab() {
   };
 
   const handleOpenUpdate = async (row: KeyData) => {
-    if (!checkOwnership(row)) {
-      handleUnauthorizedAction();
-      return;
-    }
-
     console.log('Open update for key:', row);
     if (!state.ethersSigner || !row.keyIdentifier) return;
     
@@ -353,11 +343,6 @@ export function ManageSecretsTab() {
   };
 
   const handleShare = async (address: string, dataIdentifier: string) => {
-    if (!checkOwnership(state.selectedKey!)) {
-      handleUnauthorizedAction();
-      return;
-    }
-
     if (!walletClient || !authorization || !dataIdentifier) {
       setState(s => ({ 
         ...s, 
@@ -437,15 +422,17 @@ export function ManageSecretsTab() {
   };
 
   const handleListUsers = async (dataIdentifier: string) => {
-    // For now, this just sets a hardcoded list of users.
-    // In the future, you can add logic here to fetch users from your backend.
-    const currentHolders = await getUserDataByFile(dataIdentifier, refs.KeypoApiUrl);
-    const currentHoldersAddresses = currentHolders
-      .flatMap(holder => holder.fileAccessMinter ? [holder.fileAccessMinter] : [])
-      .filter(address => address.toLowerCase() !== user?.wallet?.address?.toLowerCase());
-    console.log('Current holders addresses:', currentHoldersAddresses);
-    const emailHolders: string[] = [];
+    if (state.isLoadingUsers) return;
+
+    setState(s => ({ ...s, isLoadingUsers: true }));
+
     try {
+      const currentHolders = await getUserDataByFile(dataIdentifier, refs.KeypoApiUrl);
+      const currentHoldersAddresses = currentHolders
+        .flatMap(holder => holder.fileAccessMinter ? [holder.fileAccessMinter] : [])
+        .filter(address => address.toLowerCase() !== user?.wallet?.address?.toLowerCase());
+      console.log('Current holders addresses:', currentHoldersAddresses);
+      const emailHolders: string[] = [];
       for (const address of currentHoldersAddresses) {
         const res = await fetch('/api/getWallets', {
           method: 'POST',
@@ -463,25 +450,22 @@ export function ManageSecretsTab() {
           emailHolders.push(address);
         }
       }
+      setState(s => ({
+        ...s,
+        sharedUsers: emailHolders,
+        isLoadingUsers: false,
+      }));
     } catch (err) {
       console.error('Error calling getWallets API:', err);
+      setState(s => ({
+        ...s,
+        isLoadingUsers: false,
+      }));
     }
-    setState(s => ({
-      ...s,
-      sharedUsers: emailHolders,
-    }));
   };
 
   const checkOwnership = (key: KeyData) => {
-    return key.owner?.toLowerCase() === user?.wallet?.address?.toLowerCase();
-  };
-
-  const handleUnauthorizedAction = () => {
-    setState(s => ({ 
-      ...s, 
-      unauthorizedPopupOpen: true,
-      menuOpenIdx: null 
-    }));
+    return key.ownerAddress?.toLowerCase() === user?.wallet?.address?.toLowerCase();
   };
 
   if (state.loading) return (
@@ -518,89 +502,113 @@ export function ManageSecretsTab() {
             </tr>
           </thead>
           <tbody>
-            {state.data.map((row: KeyData, idx: number) => (
-              <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
-                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
-                  <div className="flex flex-row items-center gap-2 min-w-0">
-                    <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.keyName}</span>
-                    {row.keyName && (
-                      <button
-                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                        onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
-                        title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
-                        aria-label="Copy Key Name"
-                      >
-                        {state.copied.idx === idx && state.copied.field === 'keyName' ? (
-                          <span className="text-primary text-xs font-bold">Copied!</span>
-                        ) : CopyIcon}
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
-                  <div className="flex flex-row items-center gap-2 min-w-0">
-                    <span className="truncate overflow-hidden whitespace-nowrap align-middle max-w-xs">{truncate(row.keyIdentifier, 30)}</span>
-                    {row.keyIdentifier && (
-                      <button
-                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                        onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
-                        title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
-                        aria-label="Copy Key Identifier"
-                      >
-                        {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
-                          <span className="text-primary text-xs font-bold">Copied!</span>
-                        ) : CopyIcon}
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/4">
-                  <div className="flex flex-row items-center gap-2 min-w-0">
-                    <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.owner}</span>
-                    {row.owner && (
-                      <button
-                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                        onClick={() => handleCopy(row.owner || '', idx, 'owner')}
-                        title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
-                        aria-label="Copy Key Owner"
-                      >
-                        {state.copied.idx === idx && state.copied.field === 'owner' ? (
-                          <span className="text-primary text-xs font-bold">Copied!</span>
-                        ) : CopyIcon}
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="px-2 py-2 border-r border-primary text-center align-middle w-20">
-                  <button
-                    className="text-primary hover:text-foreground font-bold text-lg"
-                    onClick={() => setState(s => ({ ...s, popupOpen: true, popupData: row }))}
-                    aria-label="Show More Info"
-                  >
-                    ...
-                  </button>
-                </td>
-                <td className="px-2 py-2 text-center align-middle w-20 relative">
-                  <div className="relative inline-block text-left">
+            {state.data.map((row: KeyData, idx: number) => {
+              const isOwner = checkOwnership(row);
+              return (
+                <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
+                  <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                    <div className="flex flex-row items-center gap-2 min-w-0">
+                      <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.keyName}</span>
+                      {row.keyName && (
+                        <button
+                          className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                          onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
+                          title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
+                          aria-label="Copy Key Name"
+                        >
+                          {state.copied.idx === idx && state.copied.field === 'keyName' ? (
+                            <span className="text-primary text-xs font-bold">Copied!</span>
+                          ) : CopyIcon}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                    <div className="flex flex-row items-center gap-2 min-w-0">
+                      <span className="truncate overflow-hidden whitespace-nowrap align-middle max-w-xs">{truncate(row.keyIdentifier, 30)}</span>
+                      {row.keyIdentifier && (
+                        <button
+                          className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                          onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
+                          title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
+                          aria-label="Copy Key Identifier"
+                        >
+                          {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
+                            <span className="text-primary text-xs font-bold">Copied!</span>
+                          ) : CopyIcon}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/4">
+                    <div className="flex flex-row items-center gap-2 min-w-0">
+                      <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.owner}</span>
+                      {row.owner && (
+                        <button
+                          className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                          onClick={() => handleCopy(row.owner || '', idx, 'owner')}
+                          title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
+                          aria-label="Copy Key Owner"
+                        >
+                          {state.copied.idx === idx && state.copied.field === 'owner' ? (
+                            <span className="text-primary text-xs font-bold">Copied!</span>
+                          ) : CopyIcon}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-2 py-2 border-r border-primary text-center align-middle w-20">
                     <button
-                      className="text-primary hover:text-foreground font-bold text-lg px-2 py-1 rounded"
-                      onClick={() => setState(s => ({ ...s, menuOpenIdx: s.menuOpenIdx === idx ? null : idx }))}
-                      aria-label="Manage Key Menu"
+                      className="text-primary hover:text-foreground font-bold text-lg"
+                      onClick={() => setState(s => ({ ...s, popupOpen: true, popupData: row }))}
+                      aria-label="Show More Info"
                     >
                       ...
                     </button>
-                    {state.menuOpenIdx === idx && (
-                      <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleOpenUpdate(row); }}>Update</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null, sharePopupOpen: true, selectedKey: row })); }}>Share</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleDelete(row); }}>Delete</button>
-                      </div>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="px-2 py-2 text-center align-middle w-20 relative">
+                    <div className="relative inline-block text-left">
+                      <button
+                        className="text-primary hover:text-foreground font-bold text-lg px-2 py-1 rounded"
+                        onClick={() => setState(s => ({ ...s, menuOpenIdx: s.menuOpenIdx === idx ? null : idx }))}
+                        aria-label="Manage Key Menu"
+                      >
+                        ...
+                      </button>
+                      {state.menuOpenIdx === idx && (
+                        <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
+                          <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
+                          <button
+                            className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                            onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleOpenUpdate(row); }}
+                            disabled={!isOwner}
+                            title={!isOwner ? "You are not the owner of this key" : ""}
+                          >
+                            Update
+                          </button>
+                          <button
+                            className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                            onClick={() => { setState(s => ({ ...s, menuOpenIdx: null, sharePopupOpen: true, selectedKey: row })); }}
+                            disabled={!isOwner}
+                            title={!isOwner ? "You are not the owner of this key" : ""}
+                          >
+                            Share
+                          </button>
+                          <button
+                            className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                            onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleDelete(row); }}
+                            disabled={!isOwner}
+                            title={!isOwner ? "You are not the owner of this key" : ""}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -665,28 +673,8 @@ export function ManageSecretsTab() {
         selectedKey={state.selectedKey!}
         onListUsers={() => handleListUsers(state.selectedKey!.keyIdentifier!)}
         sharedUsers={state.sharedUsers}
+        isLoadingUsers={state.isLoadingUsers}
       />
-      {state.unauthorizedPopupOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <HudFrame className="w-full max-w-md mx-4">
-            <div className="relative p-6">
-              <button
-                onClick={() => setState(s => ({ ...s, unauthorizedPopupOpen: false }))}
-                className="absolute top-2 right-2 text-primary hover:text-foreground"
-                aria-label="Close"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <div className="text-center space-y-4">
-                <h3 className="text-red-400 font-bold text-lg">Unauthorized Action</h3>
-                <p className="text-foreground text-sm">You are not the owner of this key.</p>
-              </div>
-            </div>
-          </HudFrame>
-        </div>
-      )}
     </>
   );
 }

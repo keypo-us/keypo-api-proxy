@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { HudFrame } from "./hud-frame";
+import validator from "email-validator";
 
 interface SharePopupProps {
   isOpen: boolean;
@@ -16,6 +17,7 @@ interface SharePopupProps {
   };
   onListUsers: () => void;
   sharedUsers: string[];
+  isLoadingUsers?: boolean;
 }
 
 export function SharePopup({
@@ -28,20 +30,39 @@ export function SharePopup({
   selectedKey,
   onListUsers,
   sharedUsers,
+  isLoadingUsers = false,
 }: SharePopupProps) {
   const [state, setState] = useState({
     address: "",
     isDropdownOpen: false,
     searchQuery: "",
+    validationError: "",
   });
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (state.address.trim()) {
-      onShare(state.address.trim());
-      setState((s) => ({ ...s, address: "" })); // Reset the input after submission
+    const email = state.address.trim();
+    
+    // Clear previous validation error
+    setState(s => ({ ...s, validationError: "" }));
+    
+    // Validate email format
+    if (!validator.validate(email)) {
+      setState(s => ({ ...s, validationError: "Please enter a valid email address." }));
+      return;
+    }
+    
+    // Check if email is already shared
+    if (sharedUsers.some(userEmail => userEmail.toLowerCase() === email.toLowerCase())) {
+      setState(s => ({ ...s, validationError: "This email address already has access to this secret." }));
+      return;
+    }
+    
+    if (email) {
+      onShare(email);
+      setState((s) => ({ ...s, address: "", validationError: "" })); // Reset the input after submission
     }
   };
 
@@ -90,7 +111,20 @@ export function SharePopup({
                       onClick={handleToggleDropdown}
                       className="w-full px-3 py-2 text-left rounded border border-primary bg-black text-primary hover:text-foreground transition-colors flex items-center justify-between"
                     >
-                      <span>Users with access</span>
+                      <span>
+                        {isLoadingUsers ? (
+                          <span className="flex items-center gap-2">
+                            Loading users
+                            <span className="dot-ellipsis">
+                              <span>.</span>
+                              <span>.</span>
+                              <span>.</span>
+                            </span>
+                          </span>
+                        ) : (
+                          "Users with access"
+                        )}
+                      </span>
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         fill="none"
@@ -116,7 +150,16 @@ export function SharePopup({
                           />
                         </div>
                         <div className="max-h-32 overflow-y-auto">
-                          {filteredUsers.length > 0 ? (
+                          {isLoadingUsers ? (
+                            <div className="px-3 py-2 text-foreground text-sm">
+                              Loading users
+                              <span className="dot-ellipsis">
+                                <span>.</span>
+                                <span>.</span>
+                                <span>.</span>
+                              </span>
+                            </div>
+                          ) : filteredUsers.length > 0 ? (
                             filteredUsers.map((email, index) => (
                               <div key={index} className="px-3 py-2 text-foreground hover:bg-primary/20">
                                 {email}
@@ -136,11 +179,16 @@ export function SharePopup({
                     <input
                       type="text"
                       value={state.address}
-                      onChange={(e) => setState({ ...state, address: e.target.value })}
-                      className="w-full px-3 py-2 rounded border border-primary bg-black text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                      onChange={(e) => setState({ ...state, address: e.target.value, validationError: "" })}
+                      className={`w-full px-3 py-2 rounded border bg-black text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary ${
+                        state.validationError ? 'border-red-400' : 'border-primary'
+                      }`}
                       placeholder="Enter email address"
                       required
                     />
+                    {state.validationError && (
+                      <p className="text-red-400 text-xs mt-1">{state.validationError}</p>
+                    )}
                   </div>
                 </div>
                 <button
