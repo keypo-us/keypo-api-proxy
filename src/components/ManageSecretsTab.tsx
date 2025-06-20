@@ -328,8 +328,10 @@ export function ManageSecretsTab() {
       return;
     }
     
-    let walletAddress = '';
+    setState(s => ({ ...s, isSharing: true, shareSuccess: false, shareError: null }));
+
     try {
+      let walletAddress = '';
       const checkEmail = await fetch('/api/getEmail', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -337,8 +339,13 @@ export function ManageSecretsTab() {
       });
       const checkEmailData = await checkEmail.json();
       console.log('getEmail API response:', checkEmailData);
-      if (checkEmailData.walletAddress === '') {
-        const pregenerate = await fetch('/api/pregenerate', {
+
+      if (checkEmailData.walletAddress) {
+        walletAddress = checkEmailData.walletAddress;
+        console.log('Wallet address (from getEmail):', walletAddress);
+      } else {
+        console.log("Trying to pregenerate wallet for email:", address);
+        const pregenerate = await fetch('/api/preGenerate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: address })
@@ -346,29 +353,21 @@ export function ManageSecretsTab() {
         const pregenerateData = await pregenerate.json();
         console.log('pregenerate API response:', pregenerateData);
 
-        const walletAccount = pregenerateData.user.linked_accounts.find(
+        const walletAccount = pregenerateData.user?.linked_accounts?.find(
           (acc: any) => acc.type === 'wallet' && acc.chain_type === 'ethereum'
         );
-        walletAddress = walletAccount ? walletAccount.address : '';
-        console.log('Wallet address:', walletAddress);
-      } else {
-        walletAddress = checkEmailData.walletAddress;
-        console.log('Wallet address (from getEmail):', walletAddress);
+        if (walletAccount?.address) {
+            walletAddress = walletAccount.address;
+            console.log('Wallet address (from pregenerate):', walletAddress);
+        }
       }
-    } catch (err) {
-      console.error('Error calling getEmail or pregenerate API:', err);
-    }
-    console.log('Wallet address:', walletAddress);
-    console.log('Data identifier:', dataIdentifier);
 
-    setState(s => ({ 
-      ...s, 
-      isSharing: true, 
-      shareSuccess: false,
-      shareError: null 
-    }));
-
-    try {
+      if (!walletAddress) {
+          throw new Error("Could not find or create a wallet for the provided email.");
+      }
+      
+      console.log('Sharing with wallet address:', walletAddress);
+      console.log('Data identifier:', dataIdentifier);
 
       await shareData(
         dataIdentifier,
