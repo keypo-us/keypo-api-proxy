@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { HudFrame } from "../hud-frame";
 
 interface DeletePopupProps {
@@ -13,6 +13,15 @@ interface DeletePopupProps {
 }
 
 export function DeletePopup({ isOpen, onClose, onConfirm, isDeleting, deleteSuccess, error }: DeletePopupProps) {
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    // Focus the delete button when the popup opens
+    if (isOpen && !isDeleting && !deleteSuccess && !error) {
+      deleteButtonRef.current?.focus();
+    }
+  }, [isOpen, isDeleting, deleteSuccess, error]);
+
   if (!isOpen) return null;
 
   return (
@@ -34,8 +43,9 @@ export function DeletePopup({ isOpen, onClose, onConfirm, isDeleting, deleteSucc
               <div className="space-y-4">
                 <h3 className="text-yellow-400 font-bold text-lg">Warning: delete is non-reversible</h3>
                 <button
+                  ref={deleteButtonRef}
                   onClick={onConfirm}
-                  className="px-4 py-2 bg-red-600 text-white font-bold rounded hover:bg-red-700 transition-colors"
+                  className="px-4 py-2 bg-red-600 text-white font-bold rounded hover:bg-red-700 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:ring-offset-black"
                 >
                   Delete
                 </button>
