@@ -1,4 +1,4 @@
-import { type DecryptConfig, type EncryptConfig, type DeleteConfig, type ShareConfig } from "keypo-sdk";
+import { type DecryptConfig, type EncryptConfig, type DeleteConfig, type ShareConfig } from "@keypo/typescript-sdk";
 import refs from "../../../public/refs.json";
 
 const ONE_HOUR_FROM_NOW = new Date(

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useWalletClient } from "./auth/WalletClientProvider";
-import { preProcess, encrypt, getDataInfo } from "keypo-sdk";
+import { preProcess, encrypt, getDataInfo } from "@keypo/typescript-sdk";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import refs from "../../public/refs.json";
 import { UploadPopup } from "./popups/upload-popup";

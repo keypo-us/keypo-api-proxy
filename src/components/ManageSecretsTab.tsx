@@ -7,7 +7,7 @@ import { ViewPopup } from "./popups/view-popup";
 import { DeletePopup } from "./popups/delete-popup";
 import { UpdatePopup } from "./popups/update-popup";
 import { SharePopup } from "./popups/share-popup";
-import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData, getDataInfo } from "keypo-sdk";
+import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData, getDataInfo } from "@keypo/typescript-sdk";
 import { decryptConfig, encryptConfig, deleteConfig, shareConfig } from "../app/utils/key-types";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";

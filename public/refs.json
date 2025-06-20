@@ -1,6 +1,6 @@
 {
     "Version": "1.0.0",    
-    "KeypoApiUrl": "http://localhost:3001",
+    "KeypoApiUrl": "https://api.keypo.io",
     "RegistryContractAddress": "0x8370eE1a51B5F31cc10E2f4d786Ff20198B10BBE",
     "DefaultValidationContractAddress": "0x35ADB6b999AbcD5C9CdF2262c7190C7b96ABcE4C",
     "DefaultLitActionCID": "QmZSXvjHKYxM3hsfQcA3WDji2usjvk9Tv6R6t9HSbTRjNw",
