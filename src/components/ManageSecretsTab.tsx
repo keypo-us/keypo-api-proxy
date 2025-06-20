@@ -39,7 +39,7 @@ export function ManageSecretsTab() {
     copied: { idx: -1, field: '' } as { idx: number; field: string },
     popupOpen: false,
     popupData: null as KeyData | null,
-    menuOpenIdx: null as number | null,
+    menuOpen: null as { idx: number, direction: 'up' | 'down' } | null,
     ethersProvider: null as ethers.providers.Web3Provider | null,
     ethersSigner: null as ethers.Signer | null,
     viewPopupOpen: false,
@@ -90,6 +90,21 @@ export function ManageSecretsTab() {
     };
     fetchData();
   }, [user?.wallet?.address]);
+
+  const handleMenuToggle = (e: React.MouseEvent<HTMLButtonElement>, idx: number) => {
+    if (state.menuOpen?.idx === idx) {
+      setState(s => ({ ...s, menuOpen: null }));
+      return;
+    }
+
+    const buttonRect = e.currentTarget.getBoundingClientRect();
+    const menuHeight = 125; // Estimated height of the menu in pixels
+
+    const hasSpaceAbove = buttonRect.top > menuHeight;
+    const direction = hasSpaceAbove ? 'up' : 'down';
+
+    setState(s => ({ ...s, menuOpen: { idx, direction } }));
+  };
 
   const handleCopy = (text: string, idx: number, field: string) => {
     navigator.clipboard.writeText(text);
@@ -528,17 +543,17 @@ export function ManageSecretsTab() {
                     <div className="relative inline-block text-left">
                       <button
                         className="text-primary hover:text-foreground font-bold text-lg px-2 py-1 rounded"
-                        onClick={() => setState(s => ({ ...s, menuOpenIdx: s.menuOpenIdx === idx ? null : idx }))}
+                        onClick={(e) => handleMenuToggle(e, idx)}
                         aria-label="Manage Key Menu"
                       >
                         ...
                       </button>
-                      {state.menuOpenIdx === idx && (
-                        <div className="absolute right-0 bottom-full mb-1 w-28 bg-black border border-primary rounded shadow-lg z-10">
-                          <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
+                      {state.menuOpen?.idx === idx && (
+                        <div className={`absolute right-0 w-28 bg-black border border-primary rounded shadow-lg z-10 ${state.menuOpen.direction === 'up' ? 'bottom-full mb-1' : 'top-full mt-2'}`}>
+                          <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleView(row); }}>View</button>
                           <button
                             className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleOpenUpdate(row); }}
+                            onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleOpenUpdate(row); }}
                             disabled={!isOwner}
                             title={!isOwner ? "You are not the owner of this key" : ""}
                           >
@@ -546,7 +561,7 @@ export function ManageSecretsTab() {
                           </button>
                           <button
                             className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={() => { setState(s => ({ ...s, menuOpenIdx: null, sharePopupOpen: true, selectedKey: row })); }}
+                            onClick={() => { setState(s => ({ ...s, menuOpen: null, sharePopupOpen: true, selectedKey: row })); }}
                             disabled={!isOwner}
                             title={!isOwner ? "You are not the owner of this key" : ""}
                           >
@@ -554,7 +569,7 @@ export function ManageSecretsTab() {
                           </button>
                           <button
                             className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleDelete(row); }}
+                            onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleDelete(row); }}
                             disabled={!isOwner}
                             title={!isOwner ? "You are not the owner of this key" : ""}
                           >
