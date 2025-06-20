@@ -10,9 +10,9 @@ export function Header({ children, bottom }: HeaderProps) {
     <aside
       className="w-72 min-h-screen border-r border-primary bg-background flex flex-col items-center py-8 px-4 box-border"
     >
-      <div className="text-3xl font-bold text-primary mb-2 tracking-tighter text-center">DEV SECRETS MANAGER</div>
+      <div className="text-3xl font-bold text-primary mb-2 tracking-tighter text-center">.ENV MANAGER</div>
       <div className="mb-8 text-xs text-foreground/60 tracking-wide">
-        Built by{' '}
+        Built with{' '}
         <a
           href="https://www.keypo.io"
           target="_blank"
