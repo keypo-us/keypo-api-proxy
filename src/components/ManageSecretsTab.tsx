@@ -576,7 +576,7 @@ export function ManageSecretsTab() {
                         ...
                       </button>
                       {state.menuOpenIdx === idx && (
-                        <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
+                        <div className="absolute right-0 bottom-full mb-1 w-28 bg-black border border-primary rounded shadow-lg z-10">
                           <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
                           <button
                             className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
