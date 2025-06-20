@@ -6,12 +6,13 @@ import { HudFrame } from "./hud-frame";
 interface DeletePopupProps {
   isOpen: boolean;
   onClose: () => void;
+  onConfirm: () => void;
   isDeleting: boolean;
   deleteSuccess?: boolean;
   error?: string;
 }
 
-export function DeletePopup({ isOpen, onClose, isDeleting, deleteSuccess, error }: DeletePopupProps) {
+export function DeletePopup({ isOpen, onClose, onConfirm, isDeleting, deleteSuccess, error }: DeletePopupProps) {
   if (!isOpen) return null;
 
   return (
@@ -29,6 +30,18 @@ export function DeletePopup({ isOpen, onClose, isDeleting, deleteSuccess, error 
           </button>
 
           <div className="text-center">
+            {!isDeleting && !deleteSuccess && !error && (
+              <div className="space-y-4">
+                <h3 className="text-yellow-400 font-bold text-lg">Warning: delete is non-reversible</h3>
+                <button
+                  onClick={onConfirm}
+                  className="px-4 py-2 bg-red-600 text-white font-bold rounded hover:bg-red-700 transition-colors"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+            
             {isDeleting && (
               <div className="space-y-4">
                 <h3 className="text-primary font-bold text-lg">Deleting secret</h3>

@@ -152,13 +152,15 @@ export function ManageSecretsTab() {
     }
   };
 
-  const handleDelete = async (row: KeyData) => {
-    console.log('Delete key:', row);
-    if (!walletClient || !authorization || !row.keyIdentifier) return;
+  const handleDelete = (row: KeyData) => {
+    setState(s => ({ ...s, deletePopupOpen: true, selectedKey: row }));
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!walletClient || !authorization || !state.selectedKey?.keyIdentifier) return;
     
     setState(s => ({ 
       ...s, 
-      deletePopupOpen: true, 
       isDeleting: true, 
       deleteSuccess: false,
       deleteError: null 
@@ -167,7 +169,7 @@ export function ManageSecretsTab() {
     try {
 
       await deleteData(
-        row.keyIdentifier,
+        state.selectedKey.keyIdentifier,
         walletClient as any,
         authorization as any,
         deleteConfig,
@@ -178,7 +180,7 @@ export function ManageSecretsTab() {
         ...s, 
         isDeleting: false, 
         deleteSuccess: true,
-        data: s.data?.filter(item => item.keyIdentifier !== row.keyIdentifier) || null
+        data: s.data?.filter(item => item.keyIdentifier !== state.selectedKey?.keyIdentifier) || null
       }));
 
     } catch (err) {
@@ -606,6 +608,7 @@ export function ManageSecretsTab() {
           deleteSuccess: false, 
           deleteError: null 
         }))}
+        onConfirm={handleConfirmDelete}
         isDeleting={state.isDeleting}
         deleteSuccess={state.deleteSuccess}
         error={state.deleteError || undefined}
