@@ -7,7 +7,8 @@ import { ViewPopup } from "./view-popup";
 import { DeletePopup } from "./delete-popup";
 import { UpdatePopup } from "./update-popup";
 import { SharePopup } from "./share-popup";
-import { decrypt, type DecryptConfig, deleteData, type DeleteConfig, postProcess, encrypt, type EncryptConfig, preProcess, shareData, type ShareConfig } from "keypo-sdk";
+import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData } from "keypo-sdk";
+import { decryptConfig, encryptConfig, deleteConfig, shareConfig } from "../app/utils/key-types";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
 
@@ -109,21 +110,11 @@ export function ManageSecretsTab() {
     }));
     
     try {
-      // TODO: Set up decrypt config
-      const ONE_HOUR_FROM_NOW = new Date(
-        Date.now() + 1000 * 60 * 60,
-      ).toISOString();
-      const config: DecryptConfig = {
-        registryContractAddress: refs.RegistryContractAddress,
-        chain: refs.Chain,
-        expiration: ONE_HOUR_FROM_NOW,
-        apiUrl: refs.KeypoApiUrl,
-      };
       // TODO: Decrypt data
       const result = await decrypt(
         row.keyIdentifier,
         state.ethersSigner,
-        config,
+        decryptConfig,
         true,
       );
       console.log('Decrypted data:', result);
@@ -159,16 +150,12 @@ export function ManageSecretsTab() {
     }));
     
     try {
-      const config: DeleteConfig = {
-        permissionsRegistryContractAddress: refs.RegistryContractAddress,
-        bundlerRpcUrl: refs.BundlerRpcUrl,
-      };
 
       await deleteData(
         row.keyIdentifier,
         walletClient as any,
         authorization as any,
-        config,
+        deleteConfig,
         true,
       );
       
@@ -203,14 +190,7 @@ export function ManageSecretsTab() {
     }));
     
     try {
-      const ONE_HOUR_FROM_NOW = new Date(Date.now() + 1000 * 60 * 60).toISOString();
-      const config: DecryptConfig = {
-        registryContractAddress: refs.RegistryContractAddress,
-        chain: refs.Chain,
-        expiration: ONE_HOUR_FROM_NOW,
-        apiUrl: refs.KeypoApiUrl,
-      };
-      const result = await decrypt(row.keyIdentifier, state.ethersSigner, config, true);
+      const result = await decrypt(row.keyIdentifier, state.ethersSigner, decryptConfig, true);
       const decryptedDataString = postProcess(result.decryptedData, result.metadata);
       setState(s => ({ ...s, currentValue: String(decryptedDataString), isRetrievingCurrentValue: false }));
     } catch (err) {
@@ -251,10 +231,6 @@ export function ManageSecretsTab() {
       console.log('Previous holders addresses:', previousHoldersAddresses);
 
       // 2. Delete old key
-      const deleteConfig: DeleteConfig = {
-        permissionsRegistryContractAddress: refs.RegistryContractAddress,
-        bundlerRpcUrl: refs.BundlerRpcUrl,
-      };
       await deleteData(
         key.keyIdentifier,
         walletClient as any,
@@ -265,16 +241,6 @@ export function ManageSecretsTab() {
       console.log('Deleted old key');
 
       // 3. Create new key
-      const apiUrl = refs.KeypoApiUrl;
-      const permissionsValidatorAddress = refs.DefaultValidationContractAddress;
-      const permissionsRegistryContractAddress = refs.RegistryContractAddress;
-      const bundlerRpcUrl = refs.BundlerRpcUrl;
-      const encryptConfig: EncryptConfig = {
-        apiUrl: apiUrl || "",
-        validatorAddress: permissionsValidatorAddress || "",
-        registryContractAddress: permissionsRegistryContractAddress || "",
-        bundlerRpcUrl: bundlerRpcUrl || "",
-      };
       const { dataOut, metadataOut } = await preProcess(
         value,
         key.keyName,
@@ -295,10 +261,6 @@ export function ManageSecretsTab() {
       // 4. Share with previous holders if there are any
       if (previousHoldersAddresses.length > 0) {
         console.log('Sharing with previous holders');
-        const shareConfig: ShareConfig = {
-          permissionsRegistryContractAddress: refs.RegistryContractAddress,
-          bundlerRpcUrl: refs.BundlerRpcUrl,
-        };
         await shareData(
           result.dataIdentifier,
           walletClient as any,
@@ -392,10 +354,6 @@ export function ManageSecretsTab() {
     }));
 
     try {
-      const shareConfig: ShareConfig = {
-        permissionsRegistryContractAddress: refs.RegistryContractAddress,
-        bundlerRpcUrl: refs.BundlerRpcUrl,
-      };
 
       await shareData(
         dataIdentifier,

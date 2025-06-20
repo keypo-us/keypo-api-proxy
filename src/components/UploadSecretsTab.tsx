@@ -2,11 +2,12 @@
 
 import React, { useState } from "react";
 import { useWalletClient } from "../components/WalletClientProvider";
-import { preProcess, encrypt, type EncryptConfig, getDataInfo } from "keypo-sdk";
+import { preProcess, encrypt, getDataInfo } from "keypo-sdk";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import refs from "../../public/refs.json";
 import { UploadPopup } from "./upload-popup";
 import { useWallets } from "@privy-io/react-auth";
+import { encryptConfig } from "../app/utils/key-types";
 
 interface KeyData {
   keyIdentifier: string;
@@ -72,24 +73,13 @@ export function UploadSecretsTab() {
         true,
         { fileUseType: "key" }
       );
-      // 2. Get config
-      const apiUrl = refs.KeypoApiUrl;
-      const permissionsValidatorAddress = refs.DefaultValidationContractAddress;
-      const permissionsRegistryContractAddress = refs.RegistryContractAddress;
-      const bundlerRpcUrl = refs.BundlerRpcUrl;
-      const config: EncryptConfig = {
-        apiUrl: apiUrl || "",
-        validatorAddress: permissionsValidatorAddress || "",
-        registryContractAddress: permissionsRegistryContractAddress || "",
-        bundlerRpcUrl: bundlerRpcUrl || "",
-      };
       // 3. Encrypt data
       const result = await encrypt(
         dataOut,
         walletClient as any,
         metadataOut,
         authorization,
-        config,
+        encryptConfig,
         true
       );
 
