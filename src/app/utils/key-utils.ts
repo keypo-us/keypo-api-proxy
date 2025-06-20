@@ -1,4 +1,4 @@
-import { list } from "keypo-sdk";
+import { list } from "@keypo/typescript-sdk";
 import refs from "../../../public/refs.json";
 
 export const getKeyDataByUser = async (
