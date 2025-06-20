@@ -10,7 +10,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const { email } = await req.json();
-    console.log('pregenerate API request:', email);
     if (!email) {
       return NextResponse.json({ error: 'Missing email address' }, { status: 400 });
     }
