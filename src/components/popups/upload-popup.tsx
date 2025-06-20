@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { HudFrame } from "./hud-frame";
+import { HudFrame } from "../hud-frame";
 
 interface UploadPopupProps {
   isOpen: boolean;
@@ -17,8 +17,6 @@ interface UploadPopupProps {
 }
 
 export function UploadPopup({ isOpen, onClose, isUploading, uploadData, error }: UploadPopupProps) {
-  console.log("UploadPopup props:", { isOpen, isUploading, uploadData, error });
-  
   if (!isOpen) return null;
 
   return (

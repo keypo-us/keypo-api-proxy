@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { useWalletClient } from "./auth/WalletClientProvider";
 import { getKeyDataByUser } from "../app/utils/key-utils";
-import { InfoPopup, KeyInfo } from "./info-popup";
-import { ViewPopup } from "./view-popup";
-import { decrypt, type DecryptConfig, postProcess } from "keypo-sdk";
+import { InfoPopup } from "./popups/info-popup";
+import { ViewPopup } from "./popups/view-popup";
+import { DeletePopup } from "./popups/delete-popup";
+import { UpdatePopup } from "./popups/update-popup";
+import { SharePopup } from "./popups/share-popup";
+import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData, getDataInfo } from "keypo-sdk";
+import { decryptConfig, encryptConfig, deleteConfig, shareConfig } from "../app/utils/key-types";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
 
@@ -17,6 +22,7 @@ type KeyData = {
   keyName?: string;
   keyIdentifier?: string;
   owner?: string;
+  ownerAddress?: string;
 };
 
 export function ManageSecretsTab() {
@@ -25,20 +31,38 @@ export function ManageSecretsTab() {
   const userWallet = wallets.find(
     (wallet) => wallet.walletClientType === "privy"
   );
+  const { walletClient, authorization } = useWalletClient();
   const [state, setState] = useState({
     data: null as KeyData[] | null,
     loading: false,
     error: null as string | null,
     copied: { idx: -1, field: '' } as { idx: number; field: string },
     popupOpen: false,
-    popupData: null as KeyInfo | null,
-    menuOpenIdx: null as number | null,
+    popupData: null as KeyData | null,
+    menuOpen: null as { idx: number, direction: 'up' | 'down' } | null,
     ethersProvider: null as ethers.providers.Web3Provider | null,
     ethersSigner: null as ethers.Signer | null,
     viewPopupOpen: false,
     isRetrieving: false,
     secretValue: null as string | null,
     viewError: null as string | null,
+    deletePopupOpen: false,
+    isDeleting: false,
+    deleteSuccess: false,
+    deleteError: null as string | null,
+    updatePopupOpen: false,
+    isUpdating: false,
+    updateSuccess: false,
+    updateError: null as string | null,
+    selectedKey: null as KeyData | null,
+    currentValue: null as string | null,
+    isRetrievingCurrentValue: false,
+    sharePopupOpen: false,
+    isSharing: false,
+    shareSuccess: false,
+    shareError: null as string | null,
+    sharedUsers: [] as string[],
+    isLoadingUsers: false,
   });
 
   useEffect(() => {
@@ -67,6 +91,21 @@ export function ManageSecretsTab() {
     fetchData();
   }, [user?.wallet?.address]);
 
+  const handleMenuToggle = (e: React.MouseEvent<HTMLButtonElement>, idx: number) => {
+    if (state.menuOpen?.idx === idx) {
+      setState(s => ({ ...s, menuOpen: null }));
+      return;
+    }
+
+    const buttonRect = e.currentTarget.getBoundingClientRect();
+    const menuHeight = 125; // Estimated height of the menu in pixels
+
+    const hasSpaceAbove = buttonRect.top > menuHeight;
+    const direction = hasSpaceAbove ? 'up' : 'down';
+
+    setState(s => ({ ...s, menuOpen: { idx, direction } }));
+  };
+
   const handleCopy = (text: string, idx: number, field: string) => {
     navigator.clipboard.writeText(text);
     setState(s => ({ ...s, copied: { idx, field } }));
@@ -86,21 +125,11 @@ export function ManageSecretsTab() {
     }));
     
     try {
-      // TODO: Set up decrypt config
-      const ONE_HOUR_FROM_NOW = new Date(
-        Date.now() + 1000 * 60 * 60,
-      ).toISOString();
-      const config: DecryptConfig = {
-        registryContractAddress: refs.RegistryContractAddress,
-        chain: refs.Chain,
-        expiration: ONE_HOUR_FROM_NOW,
-        apiUrl: refs.KeypoApiUrl,
-      };
       // TODO: Decrypt data
       const result = await decrypt(
         row.keyIdentifier,
         state.ethersSigner,
-        config,
+        decryptConfig,
         true,
       );
       console.log('Decrypted data:', result);
@@ -121,6 +150,293 @@ export function ManageSecretsTab() {
         viewError: err instanceof Error ? err.message : "An error occurred while retrieving the secret." 
       }));
     }
+  };
+
+  const handleDelete = (row: KeyData) => {
+    setState(s => ({ ...s, deletePopupOpen: true, selectedKey: row }));
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!walletClient || !authorization || !state.selectedKey?.keyIdentifier) return;
+    
+    setState(s => ({ 
+      ...s, 
+      isDeleting: true, 
+      deleteSuccess: false,
+      deleteError: null 
+    }));
+    
+    try {
+
+      await deleteData(
+        state.selectedKey.keyIdentifier,
+        walletClient as any,
+        authorization as any,
+        deleteConfig,
+        true,
+      );
+      
+      setState(s => ({ 
+        ...s, 
+        isDeleting: false, 
+        deleteSuccess: true,
+        data: s.data?.filter(item => item.keyIdentifier !== state.selectedKey?.keyIdentifier) || null
+      }));
+
+    } catch (err) {
+      console.error('Delete error:', err);
+      setState(s => ({ 
+        ...s, 
+        isDeleting: false, 
+        deleteError: err instanceof Error ? err.message : "An error occurred while deleting the secret." 
+      }));
+    }
+  };
+
+  const handleOpenUpdate = async (row: KeyData) => {
+    console.log('Open update for key:', row);
+    if (!state.ethersSigner || !row.keyIdentifier) return;
+    
+    setState(s => ({ 
+      ...s, 
+      updatePopupOpen: true, 
+      selectedKey: row,
+      currentValue: null,
+      updateError: null,
+      isRetrievingCurrentValue: true
+    }));
+    
+    try {
+      const result = await decrypt(row.keyIdentifier, state.ethersSigner, decryptConfig, true);
+      const decryptedDataString = postProcess(result.decryptedData, result.metadata);
+      setState(s => ({ ...s, currentValue: String(decryptedDataString), isRetrievingCurrentValue: false }));
+    } catch (err) {
+      console.error('Error getting current value:', err);
+      setState(s => ({ 
+        ...s, 
+        currentValue: "[Error retrieving current value]",
+        updateError: err instanceof Error ? err.message : "An error occurred while retrieving the current value.",
+        isRetrievingCurrentValue: false
+      }));
+    }
+  };
+
+  const handleUpdate = async (value: string, key: KeyData) => {
+    console.log('Update value:', value);
+    console.log('Update key:', key);
+    if (!walletClient || !authorization || !key.keyIdentifier || !key.keyName) {
+      setState(s => ({ 
+        ...s, 
+        updateError: "Wallet client or authorization or key identifier or key name is not ready." 
+      }));
+      return;
+    }
+
+    setState(s => ({ 
+      ...s, 
+      isUpdating: true, 
+      updateSuccess: false,
+      updateError: null 
+    }));
+
+    try {
+      // 1. Get previous holders
+      const dataInfo = await getDataInfo(key.keyIdentifier, true, refs.KeypoApiUrl);
+      const previousHoldersAddresses = dataInfo?.users || [];
+      console.log('Previous holders addresses:', previousHoldersAddresses);
+
+      // 2. Delete old key
+      await deleteData(
+        key.keyIdentifier,
+        walletClient as any,
+        authorization as any,
+        deleteConfig,
+        true,
+      );
+      console.log('Deleted old key');
+
+      // 3. Create new key
+      const { dataOut, metadataOut } = await preProcess(
+        value,
+        key.keyName,
+        true,
+        { fileUseType: "key" }
+      );
+      console.log('Pre-processed data');
+      const result = await encrypt(
+        dataOut,
+        walletClient as any,
+        metadataOut,
+        authorization,
+        encryptConfig,
+        true
+      );
+      console.log('New key:', result);
+
+      // 4. Share with previous holders if there are any
+      if (previousHoldersAddresses.length > 0) {
+        console.log('Sharing with previous holders');
+        await shareData(
+          result.dataIdentifier,
+          walletClient as any,
+          previousHoldersAddresses,
+          shareConfig,
+          authorization as any,
+          true,
+        );
+      }
+      console.log('Shared with previous holders');
+
+      // 5. refresh data
+      const updatedSelectedKey = {
+        ...key,
+        keyIdentifier: result.dataIdentifier
+      };
+
+      setState(s => {
+        const updatedData = s.data?.map((item: KeyData) => 
+          item.keyIdentifier === key.keyIdentifier 
+            ? { ...item, keyIdentifier: result.dataIdentifier }
+            : item
+        ) || null;
+
+        return {
+          ...s,
+          isUpdating: false,
+          updateSuccess: true,
+          data: updatedData,
+          selectedKey: updatedSelectedKey,
+          currentValue: value
+        };
+      });
+    } catch (err) {
+      console.error('Error updating key:', err);
+      setState(s => ({ 
+        ...s, 
+        isUpdating: false,
+        updateError: err instanceof Error ? err.message : "An error occurred while updating the key."
+      }));
+    }
+  };
+
+  const handleShare = async (address: string, dataIdentifier: string) => {
+    if (!walletClient || !authorization || !dataIdentifier) {
+      setState(s => ({ 
+        ...s, 
+        shareError: "Wallet client or authorization or key identifier is not ready." 
+      }));
+      return;
+    }
+    
+    let walletAddress = '';
+    try {
+      const checkEmail = await fetch('/api/getEmail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: address })
+      });
+      const checkEmailData = await checkEmail.json();
+      console.log('getEmail API response:', checkEmailData);
+      if (checkEmailData.walletAddress === '') {
+        const pregenerate = await fetch('/api/pregenerate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: address })
+        });
+        const pregenerateData = await pregenerate.json();
+        console.log('pregenerate API response:', pregenerateData);
+
+        const walletAccount = pregenerateData.user.linked_accounts.find(
+          (acc: any) => acc.type === 'wallet' && acc.chain_type === 'ethereum'
+        );
+        walletAddress = walletAccount ? walletAccount.address : '';
+        console.log('Wallet address:', walletAddress);
+      } else {
+        walletAddress = checkEmailData.walletAddress;
+        console.log('Wallet address (from getEmail):', walletAddress);
+      }
+    } catch (err) {
+      console.error('Error calling getEmail or pregenerate API:', err);
+    }
+    console.log('Wallet address:', walletAddress);
+    console.log('Data identifier:', dataIdentifier);
+
+    setState(s => ({ 
+      ...s, 
+      isSharing: true, 
+      shareSuccess: false,
+      shareError: null 
+    }));
+
+    try {
+
+      await shareData(
+        dataIdentifier,
+        walletClient as any,
+        [walletAddress],
+        shareConfig,
+        authorization as any,
+        true,
+      );
+
+      setState(s => ({ 
+        ...s, 
+        isSharing: false, 
+        shareSuccess: true 
+      }));
+    } catch (err) {
+      console.error('Share error:', err);
+      setState(s => ({ 
+        ...s, 
+        isSharing: false,
+        shareError: err instanceof Error ? err.message : "An error occurred while sharing the key."
+      }));
+    }
+  };
+
+  const handleListUsers = async (dataIdentifier: string) => {
+    if (state.isLoadingUsers) return;
+
+    setState(s => ({ ...s, isLoadingUsers: true }));
+
+    try {
+      const dataInfo = await getDataInfo(dataIdentifier, true, refs.KeypoApiUrl);
+      const currentHoldersAddresses = dataInfo?.users || [];
+      console.log('Current holders addresses:', currentHoldersAddresses);
+      const emailHolders: string[] = [];
+      for (const address of currentHoldersAddresses) {
+        const res = await fetch('/api/getWallets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address }),
+        });
+        const data = await res.json();
+        const emailAccount = data.linked_accounts?.find(
+          (acc: any) => acc.type === 'email'
+        );
+        if (emailAccount) {
+          emailHolders.push(emailAccount.address);
+        }
+        else {
+          emailHolders.push(address);
+        }
+      }
+      setState(s => ({
+        ...s,
+        sharedUsers: emailHolders,
+        isLoadingUsers: false,
+      }));
+    } catch (err) {
+      console.error('Error calling getWallets API:', err);
+      setState(s => ({
+        ...s,
+        isLoadingUsers: false,
+      }));
+    }
+  };
+
+  const checkOwnership = (key: KeyData) => {
+    return key.ownerAddress?.toLowerCase() === user?.wallet?.address?.toLowerCase();
   };
 
   if (state.loading) return (
@@ -157,89 +473,113 @@ export function ManageSecretsTab() {
             </tr>
           </thead>
           <tbody>
-            {state.data.map((row: KeyData, idx: number) => (
-              <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
-                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
-                  <div className="flex flex-row items-center gap-2 min-w-0">
-                    <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.keyName}</span>
-                    {row.keyName && (
-                      <button
-                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                        onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
-                        title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
-                        aria-label="Copy Key Name"
-                      >
-                        {state.copied.idx === idx && state.copied.field === 'keyName' ? (
-                          <span className="text-primary text-xs font-bold">Copied!</span>
-                        ) : CopyIcon}
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
-                  <div className="flex flex-row items-center gap-2 min-w-0">
-                    <span className="truncate overflow-hidden whitespace-nowrap align-middle max-w-xs">{truncate(row.keyIdentifier, 30)}</span>
-                    {row.keyIdentifier && (
-                      <button
-                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                        onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
-                        title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
-                        aria-label="Copy Key Identifier"
-                      >
-                        {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
-                          <span className="text-primary text-xs font-bold">Copied!</span>
-                        ) : CopyIcon}
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/4">
-                  <div className="flex flex-row items-center gap-2 min-w-0">
-                    <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.owner}</span>
-                    {row.owner && (
-                      <button
-                        className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
-                        onClick={() => handleCopy(row.owner || '', idx, 'owner')}
-                        title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
-                        aria-label="Copy Key Owner"
-                      >
-                        {state.copied.idx === idx && state.copied.field === 'owner' ? (
-                          <span className="text-primary text-xs font-bold">Copied!</span>
-                        ) : CopyIcon}
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="px-2 py-2 border-r border-primary text-center align-middle w-20">
-                  <button
-                    className="text-primary hover:text-foreground font-bold text-lg"
-                    onClick={() => setState(s => ({ ...s, popupOpen: true, popupData: row }))}
-                    aria-label="Show More Info"
-                  >
-                    ...
-                  </button>
-                </td>
-                <td className="px-2 py-2 text-center align-middle w-20 relative">
-                  <div className="relative inline-block text-left">
+            {state.data.map((row: KeyData, idx: number) => {
+              const isOwner = checkOwnership(row);
+              return (
+                <tr key={idx} className="border-b border-orange-300 hover:bg-muted/30">
+                  <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                    <div className="flex flex-row items-center gap-2 min-w-0">
+                      <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.keyName}</span>
+                      {row.keyName && (
+                        <button
+                          className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                          onClick={() => handleCopy(row.keyName || '', idx, 'keyName')}
+                          title={state.copied.idx === idx && state.copied.field === 'keyName' ? 'Copied!' : 'Copy Key Name'}
+                          aria-label="Copy Key Name"
+                        >
+                          {state.copied.idx === idx && state.copied.field === 'keyName' ? (
+                            <span className="text-primary text-xs font-bold">Copied!</span>
+                          ) : CopyIcon}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/3">
+                    <div className="flex flex-row items-center gap-2 min-w-0">
+                      <span className="truncate overflow-hidden whitespace-nowrap align-middle max-w-xs">{truncate(row.keyIdentifier, 30)}</span>
+                      {row.keyIdentifier && (
+                        <button
+                          className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                          onClick={() => handleCopy(row.keyIdentifier || '', idx, 'keyIdentifier')}
+                          title={state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? 'Copied!' : 'Copy Key Identifier'}
+                          aria-label="Copy Key Identifier"
+                        >
+                          {state.copied.idx === idx && state.copied.field === 'keyIdentifier' ? (
+                            <span className="text-primary text-xs font-bold">Copied!</span>
+                          ) : CopyIcon}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 border-r border-primary text-left align-middle w-1/4">
+                    <div className="flex flex-row items-center gap-2 min-w-0">
+                      <span className="truncate overflow-hidden whitespace-nowrap align-middle">{row.owner}</span>
+                      {row.owner && (
+                        <button
+                          className="p-1 rounded hover:bg-primary/20 transition-colors align-middle"
+                          onClick={() => handleCopy(row.owner || '', idx, 'owner')}
+                          title={state.copied.idx === idx && state.copied.field === 'owner' ? 'Copied!' : 'Copy Key Owner'}
+                          aria-label="Copy Key Owner"
+                        >
+                          {state.copied.idx === idx && state.copied.field === 'owner' ? (
+                            <span className="text-primary text-xs font-bold">Copied!</span>
+                          ) : CopyIcon}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-2 py-2 border-r border-primary text-center align-middle w-20">
                     <button
-                      className="text-primary hover:text-foreground font-bold text-lg px-2 py-1 rounded"
-                      onClick={() => setState(s => ({ ...s, menuOpenIdx: s.menuOpenIdx === idx ? null : idx }))}
-                      aria-label="Manage Key Menu"
+                      className="text-primary hover:text-foreground font-bold text-lg"
+                      onClick={() => setState(s => ({ ...s, popupOpen: true, popupData: row }))}
+                      aria-label="Show More Info"
                     >
                       ...
                     </button>
-                    {state.menuOpenIdx === idx && (
-                      <div className="absolute right-0 mt-2 w-28 bg-black border border-primary rounded shadow-lg z-10">
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); handleView(row); }}>View</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* update logic */ }}>Update</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* share logic */ }}>Share</button>
-                        <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400" onClick={() => { setState(s => ({ ...s, menuOpenIdx: null })); /* delete logic */ }}>Delete</button>
-                      </div>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="px-2 py-2 text-center align-middle w-20 relative">
+                    <div className="relative inline-block text-left">
+                      <button
+                        className="text-primary hover:text-foreground font-bold text-lg px-2 py-1 rounded"
+                        onClick={(e) => handleMenuToggle(e, idx)}
+                        aria-label="Manage Key Menu"
+                      >
+                        ...
+                      </button>
+                      {state.menuOpen?.idx === idx && (
+                        <div className={`absolute right-0 w-28 bg-black border border-primary rounded shadow-lg z-10 ${state.menuOpen.direction === 'up' ? 'bottom-full mb-1' : 'top-full mt-2'}`}>
+                          <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleView(row); }}>View</button>
+                          <button
+                            className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                            onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleOpenUpdate(row); }}
+                            disabled={!isOwner}
+                            title={!isOwner ? "You are not the owner of this key" : ""}
+                          >
+                            Update
+                          </button>
+                          <button
+                            className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                            onClick={() => { setState(s => ({ ...s, menuOpen: null, sharePopupOpen: true, selectedKey: row })); }}
+                            disabled={!isOwner}
+                            title={!isOwner ? "You are not the owner of this key" : ""}
+                          >
+                            Share
+                          </button>
+                          <button
+                            className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                            onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleDelete(row); }}
+                            disabled={!isOwner}
+                            title={!isOwner ? "You are not the owner of this key" : ""}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -255,6 +595,57 @@ export function ManageSecretsTab() {
         isRetrieving={state.isRetrieving}
         secretValue={state.secretValue || undefined}
         error={state.viewError || undefined}
+      />
+      <DeletePopup
+        isOpen={state.deletePopupOpen}
+        onClose={() => setState(s => ({ 
+          ...s, 
+          deletePopupOpen: false, 
+          deleteSuccess: false, 
+          deleteError: null 
+        }))}
+        onConfirm={handleConfirmDelete}
+        isDeleting={state.isDeleting}
+        deleteSuccess={state.deleteSuccess}
+        error={state.deleteError || undefined}
+      />
+      <UpdatePopup
+        isOpen={state.updatePopupOpen}
+        onClose={() => setState(s => ({ 
+          ...s, 
+          updatePopupOpen: false, 
+          updateSuccess: false, 
+          updateError: null,
+          selectedKey: null,
+          currentValue: null,
+          isRetrievingCurrentValue: false
+        }))}
+        onUpdate={handleUpdate}
+        isUpdating={state.isUpdating}
+        updateSuccess={state.updateSuccess}
+        error={state.updateError || undefined}
+        selectedKey={state.selectedKey!}
+        currentValue={state.currentValue || ''}
+        isRetrievingCurrentValue={state.isRetrievingCurrentValue}
+      />
+      <SharePopup
+        isOpen={state.sharePopupOpen}
+        onClose={() => setState(s => ({ 
+          ...s, 
+          sharePopupOpen: false, 
+          shareSuccess: false, 
+          shareError: null,
+          selectedKey: null,
+          sharedUsers: [],
+        }))}
+        onShare={(address) => handleShare(address, state.selectedKey!.keyIdentifier!)}
+        isSharing={state.isSharing}
+        shareSuccess={state.shareSuccess}
+        error={state.shareError || undefined}
+        selectedKey={state.selectedKey!}
+        onListUsers={() => handleListUsers(state.selectedKey!.keyIdentifier!)}
+        sharedUsers={state.sharedUsers}
+        isLoadingUsers={state.isLoadingUsers}
       />
     </>
   );

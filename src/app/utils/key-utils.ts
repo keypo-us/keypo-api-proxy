@@ -30,6 +30,7 @@ export const getKeyDataByUser = async (
         keyCID: file.cid,
         keyName: file.dataMetadata.name,
         owner: file.owner,
+        ownerAddress: file.owner,
       }));
     console.log("getKeyDataByUser keyList", keyList);
 
