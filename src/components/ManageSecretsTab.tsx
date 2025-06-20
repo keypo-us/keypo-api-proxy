@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useWalletClient } from "./auth/WalletClientProvider";
-import { getKeyDataByUser, getUserDataByFile } from "../app/utils/key-utils";
+import { getKeyDataByUser } from "../app/utils/key-utils";
 import { InfoPopup } from "./popups/info-popup";
 import { ViewPopup } from "./popups/view-popup";
 import { DeletePopup } from "./popups/delete-popup";
 import { UpdatePopup } from "./popups/update-popup";
 import { SharePopup } from "./popups/share-popup";
-import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData } from "keypo-sdk";
+import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData, getDataInfo } from "keypo-sdk";
 import { decryptConfig, encryptConfig, deleteConfig, shareConfig } from "../app/utils/key-types";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
@@ -241,10 +241,8 @@ export function ManageSecretsTab() {
 
     try {
       // 1. Get previous holders
-      const previousHolders = await getUserDataByFile(key.keyIdentifier, refs.KeypoApiUrl);
-      const previousHoldersAddresses = previousHolders
-        .flatMap(holder => holder.fileAccessMinter ? [holder.fileAccessMinter] : [])
-        .filter(address => address.toLowerCase() !== userWallet?.address?.toLowerCase());
+      const dataInfo = await getDataInfo(key.keyIdentifier, true, refs.KeypoApiUrl);
+      const previousHoldersAddresses = dataInfo?.users || [];
       console.log('Previous holders addresses:', previousHoldersAddresses);
 
       // 2. Delete old key
@@ -402,10 +400,8 @@ export function ManageSecretsTab() {
     setState(s => ({ ...s, isLoadingUsers: true }));
 
     try {
-      const currentHolders = await getUserDataByFile(dataIdentifier, refs.KeypoApiUrl);
-      const currentHoldersAddresses = currentHolders
-        .flatMap(holder => holder.fileAccessMinter ? [holder.fileAccessMinter] : [])
-        .filter(address => address.toLowerCase() !== user?.wallet?.address?.toLowerCase());
+      const dataInfo = await getDataInfo(dataIdentifier, true, refs.KeypoApiUrl);
+      const currentHoldersAddresses = dataInfo?.users || [];
       console.log('Current holders addresses:', currentHoldersAddresses);
       const emailHolders: string[] = [];
       for (const address of currentHoldersAddresses) {

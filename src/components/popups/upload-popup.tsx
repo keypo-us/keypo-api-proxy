@@ -17,8 +17,6 @@ interface UploadPopupProps {
 }
 
 export function UploadPopup({ isOpen, onClose, isUploading, uploadData, error }: UploadPopupProps) {
-  console.log("UploadPopup props:", { isOpen, isUploading, uploadData, error });
-  
   if (!isOpen) return null;
 
   return (

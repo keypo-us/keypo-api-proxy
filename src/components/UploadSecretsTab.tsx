@@ -92,7 +92,7 @@ export function UploadSecretsTab() {
           name,
           dataIdentifier: result.dataIdentifier,
           dataCid: result.dataCID,
-          dataContractAddress: dataInfo.dataContractAddress,
+          dataContractAddress: dataInfo?.dataContractAddress,
         },
         form: { name: "", value: "" },
       }));

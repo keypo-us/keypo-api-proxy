@@ -1,14 +1,5 @@
-import { list, getDataInfo } from "keypo-sdk";
+import { list } from "keypo-sdk";
 import refs from "../../../public/refs.json";
-
-const mapUserData = (user: any) => {  
-    return {
-      fileContractAddress: user.fileContractAddress,
-      fileIdentifier: user.fileIdentifier,
-      fileAccessMinter: user.fileAccessMinter,
-      fileMetadata: user.fileMetadata,
-    };
-  }
 
 export const getKeyDataByUser = async (
     minterAddress: string
@@ -75,32 +66,3 @@ export const getKeyDataByUser = async (
     );
     return updatedKeyList;
   };
-
-export const getUserDataByFile = async (dataIdentifier: string, apiUrl: string): Promise<{
-    fileContractAddress: string;
-    fileIdentifier: string;
-    fileAccessMinter: string;
-    fileMetadata: any;
-  }[]> => {
-    const pageSize = 100;
-    let hasMore = true;
-    let skip = 0;
-    const minters: any[] = [];
-    const dataInfo = await getDataInfo(dataIdentifier, true, apiUrl);
-    const fileContractAddress = dataInfo.dataContractAddress;
-    
-    while (hasMore) {
-      try {
-        const response = await fetch(`${apiUrl}/graph/mintersByFile?fileContractAddress=${fileContractAddress}&first=${pageSize}&skip=${skip}`);
-        const responseJson = await response.json();
-        minters.push(...responseJson.permissionedFileAccessMinteds);
-        hasMore = responseJson.permissionedFileAccessMinteds.length === pageSize;
-        skip += pageSize;
-      } catch (error) {
-        console.error('Error fetching minters:', error);
-        return [];
-      }
-    }
-  
-    return minters.map(mapUserData);
-}
