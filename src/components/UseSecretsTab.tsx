@@ -34,68 +34,67 @@ function CopyButton({ code }: { code: string }) {
 }
 
 export function UseSecretsTab() {
-  const installCmd = "npm install -g @keypo/cli";
-  const setupCmd = "keypo setup";
-  const syncCmd = "keypo sync <input-file> <output-file>";
-  const exampleCmd = `# config.txt\nAPI_KEY=${'{api_key}'}\nDATABASE_URL=${'{database_url}'}\n\nkeypo sync config.txt config-decrypted.txt\n\n# config-decrypted.txt will contain:\nAPI_KEY=actual_decrypted_api_key_value\nDATABASE_URL=actual_decrypted_database_url_value`;
+  const importCode = `import { proxyExecute, type ProxyExecuteConfig, init } from "@keypo/typescript-sdk";
+import { ethers } from "ethers";`;
+
+  const setupCode = `const provider = new ethers.providers.JsonRpcProvider(RPC_URL);
+const wallet = new ethers.Wallet(PK as string, provider);
+
+const config = await init("https://api.keypo.io");
+
+const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
+
+  const apiCallCode = `await proxyExecute(
+  DATA_IDENTIFIER,
+  wallet,
+  {
+    method: "POST",
+    url: "https://api.openai.com/v1/chat/completions",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer \${apiKey}" // This will be replaced with the actual API key
+    },
+    body: {
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: "Write one sentence about a cat" }]
+    }
+  },
+  config.proxyExecuteConfig as ProxyExecuteConfig,
+  true
+);`;
 
   return (
     <div className="h-screen flex flex-col justify-start overflow-y-auto px-8 py-8">
-      <h2 className="text-2xl font-bold mb-4">1. Installation</h2>
-      <p className="mb-2 text-sm">Install the Keypo CLI globally using npm:</p>
+      <h2 className="text-2xl font-bold mb-4">1. Import required modules</h2>
       <div className="relative max-w-4xl mx-auto mb-8">
         <pre
-          className="rounded p-4 pr-16 text-sm relative"
+          className="rounded p-4 pr-16 text-sm relative text-left"
           style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
         >
-          <CopyButton code={installCmd} />
-          <code>{installCmd}</code>
+          <CopyButton code={importCode} />
+          <code className="block">{importCode}</code>
         </pre>
       </div>
 
-      <h2 className="text-2xl font-bold mb-4">2. Setup</h2>
-      <p className="mb-2 text-sm">
-        Initialize and configure your Keypo CLI environment:
-      </p>
-      <div className="relative max-w-4xl mx-auto mb-2">
+      <h2 className="text-2xl font-bold mb-4">2. Set up your wallet and Keypo configuration</h2>
+      <div className="relative max-w-4xl mx-auto mb-8">
         <pre
-          className="rounded p-4 pr-16 text-sm relative"
+          className="rounded p-4 pr-16 text-sm relative text-left"
           style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
         >
-          <CopyButton code={setupCmd} />
-          <code>{setupCmd}</code>
+          <CopyButton code={setupCode} />
+          <code className="block">{setupCode}</code>
         </pre>
       </div>
-      <p className="mb-8 text-sm">
-        This will prompt you for your private key and RPC URL. <br/>
-        <div className="max-w-xl mx-auto my-4">
-          <span className="font-bold">Tip:</span> You can retrieve your private key by pressing the Export Private Key button on the bottom left side of this page.
-        </div>
-      </p>
 
-      <h2 className="text-2xl font-bold mb-4">3. Sync</h2>
-      <p className="mb-2 text-sm">
-        Replace placeholders in your files with decrypted values from the Keypo network:
-      </p>
-      <div className="relative max-w-4xl mx-auto mb-2">
-        <pre
-          className="rounded p-4 pr-16 text-sm relative"
-          style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
-        >
-          <CopyButton code={syncCmd} />
-          <code>{syncCmd}</code>
-        </pre>
-      </div>
-      <p className="mb-2 text-sm">
-        Example:
-      </p>
+      <h2 className="text-2xl font-bold mb-4">3. Fire off API call</h2>
       <div className="relative max-w-4xl mx-auto">
         <pre
-          className="rounded p-4 pr-16 text-sm relative"
+          className="rounded p-4 pr-16 text-sm relative text-left"
           style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
         >
-          <CopyButton code={exampleCmd} />
-          <code>{exampleCmd}</code>
+          <CopyButton code={apiCallCode} />
+          <code className="block">{apiCallCode}</code>
         </pre>
       </div>
     </div>
