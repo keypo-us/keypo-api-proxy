@@ -34,6 +34,8 @@ function CopyButton({ code }: { code: string }) {
 }
 
 export function UseSecretsTab() {
+  const [activeTab, setActiveTab] = useState<'openai' | 'zapper'>('openai');
+  
   const importCode = `import { proxyExecute, type ProxyExecuteConfig, init } from "@keypo/typescript-sdk";
 import { ethers } from "ethers";`;
 
@@ -44,7 +46,7 @@ const config = await init("https://api.keypo.io");
 
 const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
 
-  const apiCallCode = `await proxyExecute(
+  const openaiApiCallCode = `await proxyExecute(
   DATA_IDENTIFIER,
   wallet,
   {
@@ -62,6 +64,39 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
   config.proxyExecuteConfig as ProxyExecuteConfig,
   true
 );`;
+
+  const zapperApiCallCode = `const response = await proxyExecute(
+      DATA_IDENTIFIER,
+      wallet,
+      {
+        method: 'POST',
+        url: 'https://public.zapper.xyz/graphql',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-zapper-api-key': '\${apiKey}', // The proxy will fill this in using your encrypted key
+        },
+        body: {
+            query: \`
+              query TokenBalances(\$addresses: [Address!]!) {
+                portfolio(addresses: \$addresses) {
+                  totals {
+                    total
+                    totalByNetwork {
+                      network
+                      total
+                    }
+                  }
+                }
+              }
+            \`,
+            variables: {
+              addresses: [wallet.address]
+            }
+          }          
+      },
+      config.proxyExecuteConfig as ProxyExecuteConfig,
+      true
+    );`;
 
   return (
     <div className="h-screen flex flex-col justify-start overflow-y-auto px-8 py-8">
@@ -88,14 +123,51 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
       </div>
 
       <h2 className="text-2xl font-bold mb-4">3. Fire off API call</h2>
-      <div className="relative max-w-4xl mx-auto">
-        <pre
-          className="rounded p-4 pr-16 text-sm relative text-left"
-          style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
-        >
-          <CopyButton code={apiCallCode} />
-          <code className="block">{apiCallCode}</code>
-        </pre>
+      <p className="mb-4 text-base">Keypo is compatible with any REST or GraphQL API. Below are a couple examples.</p>
+      
+      {/* Tab Navigation and Content as a single card */}
+      <div className="max-w-4xl mx-auto w-full">
+        <div className="flex w-full" style={{ background: 'rgb(var(--primary-foreground))', borderTopLeftRadius: '0.5rem', borderTopRightRadius: '0.5rem' }}>
+          <button
+            className={`flex-1 px-4 py-2 font-medium text-sm transition-colors duration-150 focus:outline-none ${
+              activeTab === 'openai'
+                ? 'text-[rgb(var(--primary-foreground))] bg-[rgb(var(--primary))]'
+                : 'text-[rgb(var(--primary))] bg-[rgb(var(--primary-foreground))] hover:bg-orange-100'
+            }`}
+            style={{
+              borderBottom: activeTab === 'openai' ? '2px solid rgb(var(--primary))' : 'none',
+              borderTopLeftRadius: '0.5rem',
+              borderTopRightRadius: '0.5rem',
+            }}
+            onClick={() => setActiveTab('openai')}
+          >
+            OpenAI Example
+          </button>
+          <button
+            className={`flex-1 px-4 py-2 font-medium text-sm transition-colors duration-150 focus:outline-none ${
+              activeTab === 'zapper'
+                ? 'text-[rgb(var(--primary-foreground))] bg-[rgb(var(--primary))]'
+                : 'text-[rgb(var(--primary))] bg-[rgb(var(--primary-foreground))] hover:bg-orange-100'
+            }`}
+            style={{
+              borderBottom: activeTab === 'zapper' ? '2px solid rgb(var(--primary))' : 'none',
+              borderTopLeftRadius: '0.5rem',
+              borderTopRightRadius: '0.5rem',
+            }}
+            onClick={() => setActiveTab('zapper')}
+          >
+            Zapper Example
+          </button>
+        </div>
+        <div className="relative w-full" style={{ borderBottomLeftRadius: '0.5rem', borderBottomRightRadius: '0.5rem', overflow: 'hidden' }}>
+          <pre
+            className="p-4 pr-16 text-sm relative text-left"
+            style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))', borderBottomLeftRadius: '0.5rem', borderBottomRightRadius: '0.5rem', marginTop: 0 }}
+          >
+            <CopyButton code={activeTab === 'openai' ? openaiApiCallCode : zapperApiCallCode} />
+            <code className="block">{activeTab === 'openai' ? openaiApiCallCode : zapperApiCallCode}</code>
+          </pre>
+        </div>
       </div>
     </div>
   );
