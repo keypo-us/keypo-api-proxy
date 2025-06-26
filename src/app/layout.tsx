@@ -11,8 +11,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: ".Env Manager",
-  description: "Manage your .env files",
+  title: "Secure Proxy",
+  description: "Share access, not credentials",
   icons: {
     icon: {
       url: "/key.svg",
