@@ -1,21 +1,35 @@
 import React, { useState } from "react";
 
+const CopyIcon = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5" style={{ color: 'rgb(var(--primary))' }}>
+    <rect x="8" y="8" width="8" height="12" rx="2" className="fill-background" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M16 8V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2" />
+  </svg>
+);
+
 function CopyButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      className="absolute top-3 right-3 px-2 py-1 rounded text-xs shadow z-10"
-      style={{ background: 'rgb(var(--primary-foreground))', color: 'rgb(var(--primary))', border: 'none' }}
-      onClick={async (e) => {
-        e.preventDefault();
-        await navigator.clipboard.writeText(code);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1200);
-      }}
-      type="button"
-    >
-      {copied ? "Copied!" : "Copy"}
-    </button>
+    <div className="absolute top-3 right-3 flex flex-col items-center z-10">
+      {copied && (
+        <span className="mb-1 px-2 py-0.5 rounded text-xs font-bold text-white bg-black/80 shadow">Copied!</span>
+      )}
+      <button
+        className="w-8 h-8 flex items-center justify-center rounded-full shadow"
+        style={{ background: 'rgb(var(--primary-foreground))', border: 'none' }}
+        onClick={async (e) => {
+          e.preventDefault();
+          await navigator.clipboard.writeText(code);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        }}
+        type="button"
+        title={copied ? 'Copied!' : 'Copy'}
+        aria-label="Copy"
+      >
+        {CopyIcon}
+      </button>
+    </div>
   );
 }
 
@@ -31,7 +45,7 @@ export function UseSecretsTab() {
       <p className="mb-2 text-sm">Install the Keypo CLI globally using npm:</p>
       <div className="relative max-w-4xl mx-auto mb-8">
         <pre
-          className="rounded p-4 text-sm relative"
+          className="rounded p-4 pr-16 text-sm relative"
           style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
         >
           <CopyButton code={installCmd} />
@@ -45,7 +59,7 @@ export function UseSecretsTab() {
       </p>
       <div className="relative max-w-4xl mx-auto mb-2">
         <pre
-          className="rounded p-4 text-sm relative"
+          className="rounded p-4 pr-16 text-sm relative"
           style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
         >
           <CopyButton code={setupCmd} />
@@ -54,7 +68,9 @@ export function UseSecretsTab() {
       </div>
       <p className="mb-8 text-sm">
         This will prompt you for your private key and RPC URL. <br/>
-        <strong>Tip:</strong> You can retrieve your private key by pressing the <b>Export Private Key</b> button on the bottom left side of this page.
+        <div className="max-w-xl mx-auto my-4">
+          <span className="font-bold">Tip:</span> You can retrieve your private key by pressing the Export Private Key button on the bottom left side of this page.
+        </div>
       </p>
 
       <h2 className="text-2xl font-bold mb-4">3. Sync</h2>
@@ -63,7 +79,7 @@ export function UseSecretsTab() {
       </p>
       <div className="relative max-w-4xl mx-auto mb-2">
         <pre
-          className="rounded p-4 text-sm relative"
+          className="rounded p-4 pr-16 text-sm relative"
           style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
         >
           <CopyButton code={syncCmd} />
@@ -75,7 +91,7 @@ export function UseSecretsTab() {
       </p>
       <div className="relative max-w-4xl mx-auto">
         <pre
-          className="rounded p-4 text-sm relative"
+          className="rounded p-4 pr-16 text-sm relative"
           style={{ background: 'rgb(var(--primary))', color: 'rgb(var(--primary-foreground))' }}
         >
           <CopyButton code={exampleCmd} />
