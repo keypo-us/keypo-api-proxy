@@ -10,9 +10,9 @@ import { usePrivy } from "@privy-io/react-auth";
 import { LoginPopup } from "../components/popups/login-popup";
 
 const TABS = [
-  { key: "upload", label: "Upload Secrets", component: <UploadSecretsTab /> },
-  { key: "manage", label: "Manage Secrets", component: <ManageSecretsTab /> },
-  { key: "use", label: "Use Secrets in Your Code", component: <UseSecretsTab /> },
+  { key: "upload", label: "Upload API Keys", component: <UploadSecretsTab /> },
+  { key: "manage", label: "Manage API Keys", component: <ManageSecretsTab /> },
+  { key: "use", label: "Access Secure Proxy in Your Code", component: <UseSecretsTab /> },
 ];
 
 export default function Home() {

@@ -118,7 +118,7 @@ export function UploadSecretsTab() {
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 items-center w-full max-w-full px-2">
         <div className="flex items-center gap-2 w-full max-w-2xl">
           <label className="text-primary font-bold text-sm whitespace-nowrap w-40 flex-shrink-0 text-right" htmlFor="secret-name">
-            Secret Name
+            API Key Name
           </label>
           <input
             id="secret-name"
@@ -126,13 +126,13 @@ export function UploadSecretsTab() {
             value={state.form.name}
             onChange={e => setState(prev => ({ ...prev, form: { ...prev.form, name: e.target.value } }))}
             className="px-3 py-2 rounded border border-primary bg-black text-foreground focus:outline-none focus:ring-2 focus:ring-primary flex-grow min-w-0 max-w-full text-sm w-full"
-            placeholder="Enter secret name"
+            placeholder="Enter API key name"
             required
           />
         </div>
         <div className="flex items-center gap-2 w-full max-w-2xl">
           <label className="text-primary font-bold text-sm whitespace-nowrap w-40 flex-shrink-0 text-right" htmlFor="secret-value">
-            Secret Value
+            API Key Value
           </label>
           <input
             id="secret-value"
@@ -140,7 +140,7 @@ export function UploadSecretsTab() {
             value={state.form.value}
             onChange={e => setState(prev => ({ ...prev, form: { ...prev.form, value: e.target.value } }))}
             className="px-3 py-2 rounded border border-primary bg-black text-foreground focus:outline-none focus:ring-2 focus:ring-primary flex-grow min-w-0 max-w-full text-sm w-full"
-            placeholder="Enter secret value"
+            placeholder="Enter API key value"
             required
           />
         </div>

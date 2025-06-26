@@ -36,7 +36,11 @@ function CopyButton({ code }: { code: string }) {
 export function UseSecretsTab() {
   const [activeTab, setActiveTab] = useState<'openai' | 'zapper'>('openai');
   
-  const importCode = `import { proxyExecute, type ProxyExecuteConfig, init } from "@keypo/typescript-sdk";
+  const importCode = `import { 
+  proxyExecute, 
+  type ProxyExecuteConfig, 
+  init,
+  } from "@keypo/typescript-sdk";
 import { ethers } from "ethers";`;
 
   const setupCode = `const provider = new ethers.providers.JsonRpcProvider(RPC_URL);
@@ -112,6 +116,11 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
       </div>
 
       <h2 className="text-2xl font-bold mb-4">2. Set up your wallet and Keypo configuration</h2>
+      <div className="mb-2 w-full flex justify-center">
+        <div className="text-sm max-w-xl mx-auto text-center">
+          Tip: You can retrieve your private key by pressing the Export Private Key button on the bottom left side of this page.
+        </div>
+      </div>
       <div className="relative max-w-4xl mx-auto mb-8">
         <pre
           className="rounded p-4 pr-16 text-sm relative text-left"
@@ -123,7 +132,7 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
       </div>
 
       <h2 className="text-2xl font-bold mb-4">3. Fire off API call</h2>
-      <p className="mb-4 text-base">Keypo is compatible with any REST or GraphQL API. Below are a couple examples.</p>
+      <div className="text-sm max-w-xl mx-auto text-center">Keypo is compatible with any REST or GraphQL API. Below are a couple examples.</div>
       
       {/* Tab Navigation and Content as a single card */}
       <div className="max-w-4xl mx-auto w-full">
