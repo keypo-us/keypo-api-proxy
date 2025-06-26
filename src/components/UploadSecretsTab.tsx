@@ -2,12 +2,12 @@
 
 import React, { useState } from "react";
 import { useWalletClient } from "./auth/WalletClientProvider";
-import { preProcess, encrypt, getDataInfo } from "@keypo/typescript-sdk";
+import { preProcess, encryptForProxy, getDataInfo } from "@keypo/typescript-sdk";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import refs from "../../public/refs.json";
 import { UploadPopup } from "./popups/upload-popup";
 import { useWallets } from "@privy-io/react-auth";
-import { encryptConfig } from "../app/utils/key-types";
+import { encryptForProxyConfig } from "../app/utils/key-types";
 
 interface KeyData {
   keyIdentifier: string;
@@ -71,15 +71,15 @@ export function UploadSecretsTab() {
         value,
         name,
         true,
-        { fileUseType: "key" }
+        { fileUseType: "proxy-key" }
       );
       // 3. Encrypt data
-      const result = await encrypt(
+      const result = await encryptForProxy(
         dataOut,
         walletClient as any,
         metadataOut,
+        encryptForProxyConfig,
         authorization,
-        encryptConfig,
         true
       );
 

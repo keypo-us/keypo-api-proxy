@@ -1,4 +1,4 @@
-import { type DecryptConfig, type EncryptConfig, type DeleteConfig, type ShareConfig } from "@keypo/typescript-sdk";
+import { type DecryptConfig, type EncryptConfig, type DeleteConfig, type ShareConfig, type EncryptForProxyConfig } from "@keypo/typescript-sdk";
 import refs from "../../../public/refs.json";
 
 const ONE_HOUR_FROM_NOW = new Date(
@@ -8,6 +8,7 @@ const ONE_HOUR_FROM_NOW = new Date(
   const permissionsValidatorAddress = refs.DefaultValidationContractAddress;
   const permissionsRegistryContractAddress = refs.RegistryContractAddress;
   const bundlerRpcUrl = refs.BundlerRpcUrl;
+  const proxyAddress = refs.DefaultLitActionCID;
 
 export const decryptConfig: DecryptConfig = {
     registryContractAddress: permissionsRegistryContractAddress,
@@ -21,6 +22,14 @@ export const decryptConfig: DecryptConfig = {
     validatorAddress: permissionsValidatorAddress || "",
     registryContractAddress: permissionsRegistryContractAddress || "",
     bundlerRpcUrl: bundlerRpcUrl || "",
+};
+
+export const encryptForProxyConfig: EncryptForProxyConfig = {
+    apiUrl: apiUrl || "",
+    validatorAddress: permissionsValidatorAddress || "",
+    registryContractAddress: permissionsRegistryContractAddress || "",
+    bundlerRpcUrl: bundlerRpcUrl || "",
+    proxyAddress: proxyAddress || "",
 };
 
 export const deleteConfig: DeleteConfig = {

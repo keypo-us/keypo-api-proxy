@@ -19,7 +19,7 @@ export const getKeyDataByUser = async (
       .filter((file: any) => {
         try {
           const userMeta = file.dataMetadata?.userMetaData ? JSON.parse(file.dataMetadata.userMetaData) : null;
-          return userMeta && userMeta.fileUseType === "key";
+          return userMeta && userMeta.fileUseType === "proxy-key";
         } catch {
           return false;
         }

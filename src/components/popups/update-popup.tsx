@@ -17,11 +17,9 @@ interface UpdatePopupProps {
   updateSuccess?: boolean;
   error?: string;
   selectedKey: KeyData;
-  currentValue?: string;
-  isRetrievingCurrentValue?: boolean;
 }
 
-export function UpdatePopup({ isOpen, onClose, onUpdate, isUpdating, updateSuccess, error, selectedKey, currentValue, isRetrievingCurrentValue }: UpdatePopupProps) {
+export function UpdatePopup({ isOpen, onClose, onUpdate, isUpdating, updateSuccess, error, selectedKey }: UpdatePopupProps) {
   const [newValue, setNewValue] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -101,36 +99,6 @@ export function UpdatePopup({ isOpen, onClose, onUpdate, isUpdating, updateSucce
                       </button>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-primary whitespace-nowrap">Current Value:</span>
-                    {isRetrievingCurrentValue ? (
-                      <div className="flex items-center">
-                        <span className="text-foreground font-mono">retrieving key</span>
-                        <div className="dot-ellipsis">
-                          <span>.</span>
-                          <span>.</span>
-                          <span>.</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <span className="text-foreground font-mono">{currentValue || "[Placeholder - Current Value]"}</span>
-                        {currentValue && (
-                          <button
-                            className="p-1 rounded hover:bg-primary/20 transition-colors"
-                            onClick={() => handleCopy(currentValue, "currentValue")}
-                            title={copied === "currentValue" ? "Copied!" : "Copy Current Value"}
-                            aria-label="Copy Current Value"
-                            type="button"
-                          >
-                            {copied === "currentValue" ? (
-                              <span className="text-primary text-xs font-bold">Copied!</span>
-                            ) : CopyIcon}
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
                 </div>
                 <div className="mt-4">
                   <input
@@ -195,23 +163,6 @@ export function UpdatePopup({ isOpen, onClose, onUpdate, isUpdating, updateSucce
                         type="button"
                       >
                         {copied === "keyIdentifier" ? (
-                          <span className="text-primary text-xs font-bold">Copied!</span>
-                        ) : CopyIcon}
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-primary whitespace-nowrap">New Value:</span>
-                    <span className="text-foreground font-mono">{currentValue}</span>
-                    {currentValue && (
-                      <button
-                        className="p-1 rounded hover:bg-primary/20 transition-colors"
-                        onClick={() => handleCopy(currentValue, "currentValue")}
-                        title={copied === "currentValue" ? "Copied!" : "Copy New Value"}
-                        aria-label="Copy New Value"
-                        type="button"
-                      >
-                        {copied === "currentValue" ? (
                           <span className="text-primary text-xs font-bold">Copied!</span>
                         ) : CopyIcon}
                       </button>

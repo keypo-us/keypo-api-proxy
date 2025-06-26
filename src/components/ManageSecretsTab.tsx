@@ -3,12 +3,11 @@ import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useWalletClient } from "./auth/WalletClientProvider";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import { InfoPopup } from "./popups/info-popup";
-import { ViewPopup } from "./popups/view-popup";
 import { DeletePopup } from "./popups/delete-popup";
 import { UpdatePopup } from "./popups/update-popup";
 import { SharePopup } from "./popups/share-popup";
-import { decrypt, deleteData, postProcess, encrypt, preProcess, shareData, getDataInfo } from "@keypo/typescript-sdk";
-import { decryptConfig, encryptConfig, deleteConfig, shareConfig } from "../app/utils/key-types";
+import { deleteData, encryptForProxy, preProcess, shareData, getDataInfo } from "@keypo/typescript-sdk";
+import { encryptForProxyConfig, deleteConfig, shareConfig } from "../app/utils/key-types";
 import refs from "../../public/refs.json";
 import { ethers } from "ethers";
 
@@ -42,10 +41,6 @@ export function ManageSecretsTab() {
     menuOpen: null as { idx: number, direction: 'up' | 'down' } | null,
     ethersProvider: null as ethers.providers.Web3Provider | null,
     ethersSigner: null as ethers.Signer | null,
-    viewPopupOpen: false,
-    isRetrieving: false,
-    secretValue: null as string | null,
-    viewError: null as string | null,
     deletePopupOpen: false,
     isDeleting: false,
     deleteSuccess: false,
@@ -55,8 +50,6 @@ export function ManageSecretsTab() {
     updateSuccess: false,
     updateError: null as string | null,
     selectedKey: null as KeyData | null,
-    currentValue: null as string | null,
-    isRetrievingCurrentValue: false,
     sharePopupOpen: false,
     isSharing: false,
     shareSuccess: false,
@@ -112,46 +105,6 @@ export function ManageSecretsTab() {
     setTimeout(() => setState(s => ({ ...s, copied: { idx: -1, field: '' } })), 1200);
   };
 
-  const handleView = async (row: KeyData) => {
-    console.log('View key:', row);
-    if (!state.ethersSigner || !row.keyIdentifier) return;
-    
-    setState(s => ({ 
-      ...s, 
-      viewPopupOpen: true, 
-      isRetrieving: true, 
-      secretValue: null, 
-      viewError: null 
-    }));
-    
-    try {
-      // TODO: Decrypt data
-      const result = await decrypt(
-        row.keyIdentifier,
-        state.ethersSigner,
-        decryptConfig,
-        true,
-      );
-      console.log('Decrypted data:', result);
-      // TODO: Post-process data
-      const decryptedDataString = postProcess(result.decryptedData, result.metadata);
-      console.log('Decrypted data string:', decryptedDataString);
-      
-      setState(s => ({ 
-        ...s, 
-        isRetrieving: false, 
-        secretValue: String(decryptedDataString) 
-      }));
-    } catch (err) {
-      console.error('Decrypt error:', err);
-      setState(s => ({ 
-        ...s, 
-        isRetrieving: false, 
-        viewError: err instanceof Error ? err.message : "An error occurred while retrieving the secret." 
-      }));
-    }
-  };
-
   const handleDelete = (row: KeyData) => {
     setState(s => ({ ...s, deletePopupOpen: true, selectedKey: row }));
   };
@@ -195,30 +148,13 @@ export function ManageSecretsTab() {
 
   const handleOpenUpdate = async (row: KeyData) => {
     console.log('Open update for key:', row);
-    if (!state.ethersSigner || !row.keyIdentifier) return;
     
     setState(s => ({ 
       ...s, 
       updatePopupOpen: true, 
       selectedKey: row,
-      currentValue: null,
       updateError: null,
-      isRetrievingCurrentValue: true
     }));
-    
-    try {
-      const result = await decrypt(row.keyIdentifier, state.ethersSigner, decryptConfig, true);
-      const decryptedDataString = postProcess(result.decryptedData, result.metadata);
-      setState(s => ({ ...s, currentValue: String(decryptedDataString), isRetrievingCurrentValue: false }));
-    } catch (err) {
-      console.error('Error getting current value:', err);
-      setState(s => ({ 
-        ...s, 
-        currentValue: "[Error retrieving current value]",
-        updateError: err instanceof Error ? err.message : "An error occurred while retrieving the current value.",
-        isRetrievingCurrentValue: false
-      }));
-    }
   };
 
   const handleUpdate = async (value: string, key: KeyData) => {
@@ -260,15 +196,16 @@ export function ManageSecretsTab() {
         value,
         key.keyName,
         true,
-        { fileUseType: "key" }
+        { fileUseType: "proxy-key" }
       );
+
       console.log('Pre-processed data');
-      const result = await encrypt(
+      const result = await encryptForProxy(
         dataOut,
         walletClient as any,
         metadataOut,
+        encryptForProxyConfig,
         authorization,
-        encryptConfig,
         true
       );
       console.log('New key:', result);
@@ -306,7 +243,6 @@ export function ManageSecretsTab() {
           updateSuccess: true,
           data: updatedData,
           selectedKey: updatedSelectedKey,
-          currentValue: value
         };
       });
     } catch (err) {
@@ -547,7 +483,6 @@ export function ManageSecretsTab() {
                       </button>
                       {state.menuOpen?.idx === idx && (
                         <div className={`absolute right-0 w-28 bg-black border border-primary rounded shadow-lg z-10 ${state.menuOpen.direction === 'up' ? 'bottom-full mb-1' : 'top-full mt-2'}`}>
-                          <button className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary" onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleView(row); }}>View</button>
                           <button
                             className="block w-full text-left px-4 py-2 hover:bg-primary/20 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={() => { setState(s => ({ ...s, menuOpen: null })); handleOpenUpdate(row); }}
@@ -583,18 +518,6 @@ export function ManageSecretsTab() {
         </table>
       </div>
       <InfoPopup open={state.popupOpen} onClose={() => setState(s => ({ ...s, popupOpen: false }))} keyData={state.popupData || {}} />
-      <ViewPopup
-        isOpen={state.viewPopupOpen}
-        onClose={() => setState(s => ({ 
-          ...s, 
-          viewPopupOpen: false, 
-          secretValue: null, 
-          viewError: null 
-        }))}
-        isRetrieving={state.isRetrieving}
-        secretValue={state.secretValue || undefined}
-        error={state.viewError || undefined}
-      />
       <DeletePopup
         isOpen={state.deletePopupOpen}
         onClose={() => setState(s => ({ 
@@ -616,16 +539,12 @@ export function ManageSecretsTab() {
           updateSuccess: false, 
           updateError: null,
           selectedKey: null,
-          currentValue: null,
-          isRetrievingCurrentValue: false
         }))}
         onUpdate={handleUpdate}
         isUpdating={state.isUpdating}
         updateSuccess={state.updateSuccess}
         error={state.updateError || undefined}
         selectedKey={state.selectedKey!}
-        currentValue={state.currentValue || ''}
-        isRetrievingCurrentValue={state.isRetrievingCurrentValue}
       />
       <SharePopup
         isOpen={state.sharePopupOpen}
