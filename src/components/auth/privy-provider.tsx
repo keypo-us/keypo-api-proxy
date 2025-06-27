@@ -29,7 +29,7 @@ export const PrivyWrapper = ({ children }: PrivyWrapperProps) => {
       appearance: {
         theme: '#0a0a0a',
         accentColor: '#ffedd5',
-        landingHeader: 'Welcome to key manager!',
+        landingHeader: 'Welcome to secure proxy!',
         loginMessage: 'To get started, please log in',
       },
     }}>
