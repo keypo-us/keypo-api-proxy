@@ -13,57 +13,53 @@ export const getKeyDataByUser = async (
       keyMetadata?: string;
     }[]
   > => {
-    const dataInfoMap = await list(minterAddress, true, refs.KeypoApiUrl);
-    console.log("getKeyDataByUser dataInfoMap", dataInfoMap);
-    const keyList = Object.values(dataInfoMap)
-      .filter((file: any) => {
-        try {
-          const userMeta = file.dataMetadata?.userMetaData ? JSON.parse(file.dataMetadata.userMetaData) : null;
-          return userMeta && userMeta.fileUseType === "proxy-key";
-        } catch {
-          return false;
-        }
-      })
-      .map((file: any) => ({
-        keyIdentifier: file.dataIdentifier,
-        keyContractAddress: file.dataContractAddress,
-        keyCID: file.cid,
-        keyName: file.dataMetadata.name,
-        owner: file.owner,
-        ownerAddress: file.owner,
-      }));
-    console.log("getKeyDataByUser keyList", keyList);
-    console.log("HELLO!");
-
-    // Replace owner with email or 'Me' if applicable
-    const updatedKeyList = await Promise.all(
-      keyList.map(async (key) => {
-        if (!key.owner) {
-          return { ...key, owner: 'Unknown Owner' };
-        }
-        if (key.owner?.toLowerCase() === minterAddress.toLowerCase()) {
-          return { ...key, owner: 'Me' };
-        }
-        try {
-          console.log('Calling /api/getWallets for owner:', key.owner);
-          const res = await fetch('/api/getWallets', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address: key.owner }),
-          });
-          const data = await res.json();
-          console.log('Response body:', data);
-          const emailAccount = data.linked_accounts?.find(
-            (acc: { type: string; address: string }) => acc.type === 'email'
-          );
-          if (emailAccount) {
-            return { ...key, owner: emailAccount.address };
+    console.log("=== getKeyDataByUser START ===");
+    console.log("minterAddress:", minterAddress);
+    console.log("KeypoApiUrl:", refs.KeypoApiUrl);
+    
+    try {
+      const dataInfoMap = await list(minterAddress, true, refs.KeypoApiUrl);
+      console.log("getKeyDataByUser dataInfoMap", dataInfoMap);
+      console.log("dataInfoMap keys:", Object.keys(dataInfoMap || {}));
+      console.log("dataInfoMap length:", Object.keys(dataInfoMap || {}).length);
+      
+      const keyList = Object.values(dataInfoMap || {})
+        .filter((file: any) => {
+          try {
+            console.log("Processing file:", { 
+              dataIdentifier: file.dataIdentifier,
+              hasUserMetaData: !!file.dataMetadata?.userMetaData 
+            });
+            
+            const userMeta = file.dataMetadata?.userMetaData ? JSON.parse(file.dataMetadata.userMetaData) : null;
+            console.log("Parsed userMeta:", userMeta);
+            
+            const isProxyKey = userMeta && userMeta.fileUseType === "proxy-key";
+            console.log("Is proxy key:", isProxyKey);
+            
+            return isProxyKey;
+          } catch (parseError) {
+            console.error("Error parsing userMetaData:", parseError);
+            return false;
           }
-        } catch (err) {
-          console.log('Error calling /api/getWallets:', err);
-        }
-        return key;
-      })
-    );
-    return updatedKeyList;
+        })
+        .map((file: any) => ({
+          keyIdentifier: file.dataIdentifier,
+          keyContractAddress: file.dataContractAddress,
+          keyCID: file.cid,
+          keyName: file.dataMetadata.name,
+          owner: file.owner,
+          ownerAddress: file.owner,
+        }));
+      console.log("getKeyDataByUser keyList", keyList);
+      console.log("=== getKeyDataByUser SUCCESS ===");
+      return keyList;
+    } catch (error) {
+      console.error("=== getKeyDataByUser ERROR ===");
+      console.error("Error in getKeyDataByUser:", error);
+      console.error("Error type:", error?.constructor?.name);
+      console.error("Error message:", (error as Error)?.message);
+      console.error("Error stack:", (error as Error)?.stack);
+      throw error;
+    }
   };

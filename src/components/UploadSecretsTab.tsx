@@ -47,13 +47,29 @@ export function UploadSecretsTab() {
 
   // Function to handle uploading the secret
   const uploadSecret = async (name: string, value: string) => {
+    console.log("=== UPLOAD SECRET START ===");
+    console.log("Input parameters:", { name, valueLength: value?.length || 0 });
+    
     try {
       setState(prev => ({ ...prev, isUploading: true, showPopup: true, error: undefined }));
       
+      console.log("Checking wallet client and authorization...");
+      console.log("walletClient exists:", !!walletClient);
+      console.log("authorization exists:", !!authorization);
+      console.log("userWallet exists:", !!userWallet);
+      console.log("userWallet address:", userWallet?.address);
+      
       if (!walletClient || !authorization || !userWallet?.address) {
+        const missingItems = [];
+        if (!walletClient) missingItems.push("walletClient");
+        if (!authorization) missingItems.push("authorization");
+        if (!userWallet?.address) missingItems.push("userWallet.address");
+        console.error("Missing required items:", missingItems);
         throw new Error("Wallet client or authorization or user wallet address is not ready.");
       }
 
+      console.log("All wallet components ready, checking existing keys...");
+      
       // Check if name already exists
       const existingKeys = await getKeyDataByUser(userWallet?.address);
       console.log("Existing keys:", existingKeys);
@@ -62,10 +78,13 @@ export function UploadSecretsTab() {
         key.owner === "Me"
       );
       
+      console.log("Name exists check:", { name, nameExists });
+      
       if (nameExists) {
         throw new Error(`A secret with the name "${name}" already exists. Please choose a different name.`);
       }
 
+      console.log("Starting preProcess...");
       // 1. Pre-process data
       const { dataOut, metadataOut } = await preProcess(
         value,
@@ -73,6 +92,18 @@ export function UploadSecretsTab() {
         true,
         { fileUseType: "proxy-key" }
       );
+      console.log("preProcess completed:", { 
+        dataOutLength: dataOut?.length || 0, 
+        metadataOut: metadataOut 
+      });
+      
+      console.log("Starting encryptForProxy...");
+      console.log("encryptForProxyConfig:", encryptForProxyConfig);
+      console.log("walletClient type:", typeof walletClient);
+      console.log("authorization type:", typeof authorization);
+      console.log("dataOut type:", typeof dataOut);
+      console.log("metadataOut type:", typeof metadataOut);
+      
       // 3. Encrypt data
       const result = await encryptForProxy(
         dataOut,
@@ -82,10 +113,21 @@ export function UploadSecretsTab() {
         authorization,
         true
       );
+      console.log("encryptForProxy completed:", { 
+        dataIdentifier: result.dataIdentifier,
+        dataCID: result.dataCID,
+        resultKeys: Object.keys(result)
+      });
 
+      console.log("Getting data info...");
       // 4. Get data info
       const dataInfo = await getDataInfo(result.dataIdentifier, true, refs.KeypoApiUrl);
+      console.log("getDataInfo completed:", { 
+        dataContractAddress: dataInfo?.dataContractAddress,
+        dataInfoKeys: dataInfo ? Object.keys(dataInfo) : null
+      });
 
+      console.log("Setting final state...");
       setState(prev => ({
         ...prev,
         uploadData: {
@@ -96,14 +138,22 @@ export function UploadSecretsTab() {
         },
         form: { name: "", value: "" },
       }));
+      
+      console.log("=== UPLOAD SECRET SUCCESS ===");
     } catch (err) {
-      console.error("Upload secret error:", err);
+      console.error("=== UPLOAD SECRET ERROR ===");
+      console.error("Error type:", err?.constructor?.name);
+      console.error("Error message:", (err as Error)?.message);
+      console.error("Error stack:", (err as Error)?.stack);
+      console.error("Full error object:", err);
+      
       setState(prev => ({ 
         ...prev, 
         showPopup: true, 
         error: err instanceof Error ? err.message : "An error occurred while uploading the secret." 
       }));
     } finally {
+      console.log("Setting isUploading to false");
       setState(prev => ({ ...prev, isUploading: false }));
     }
   };
