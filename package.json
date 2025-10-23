@@ -19,6 +19,7 @@
     "@lit-protocol/types": "^7.2.0",
     "@privy-io/react-auth": "^2.14.2",
     "@tailwindcss/typography": "^0.5.16",
+    "@vercel/analytics": "^1.5.0",
     "@zerodev/sdk": "^5.4.37",
     "email-validator": "^2.0.4",
     "ethers": "^5.8.0",
