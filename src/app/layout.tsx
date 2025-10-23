@@ -3,6 +3,7 @@ import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { PrivyWrapper } from "../components/auth/privy-provider";
 import { WalletClientProvider } from "../components/auth/WalletClientProvider";
+import { Analytics } from "@vercel/analytics/react";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -32,6 +33,7 @@ export default function RootLayout({
         <PrivyWrapper>
           <WalletClientProvider>
             {children}
+            <Analytics />
           </WalletClientProvider>
         </PrivyWrapper>
       </body>
