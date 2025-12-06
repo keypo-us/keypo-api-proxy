@@ -23,7 +23,7 @@
     "@zerodev/sdk": "^5.4.37",
     "email-validator": "^2.0.4",
     "ethers": "^5.8.0",
-    "next": "^15.3.3",
+    "next": "15.3.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "viem": "^2.31.3"
