@@ -7,7 +7,8 @@ const ONE_HOUR_FROM_NOW = new Date(
   const apiUrl = refs.KeypoApiUrl;
   const permissionsValidatorAddress = refs.DefaultValidationContractAddress;
   const permissionsRegistryContractAddress = refs.RegistryContractAddress;
-  const bundlerRpcUrl = refs.BundlerRpcUrl;
+  const zeroDevProjectId = process.env.NEXT_PUBLIC_ZERODEV_PROJECT_ID;
+  const bundlerRpcUrl = `${refs.BundlerRpcBaseUrl}/${zeroDevProjectId}/chain/${refs.ChainId}`;
   const proxyAddress = refs.DefaultLitActionCID;
 
 export const decryptConfig: DecryptConfig = {

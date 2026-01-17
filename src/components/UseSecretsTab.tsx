@@ -35,13 +35,23 @@ function CopyButton({ code }: { code: string }) {
 
 export function UseSecretsTab() {
   const [activeTab, setActiveTab] = useState<'openai' | 'zapper'>('openai');
-  
-  const importCode = `import { 
-  proxyExecute, 
-  type ProxyExecuteConfig, 
+  const [environment, setEnvironment] = useState<'browser' | 'node'>('browser');
+
+  const browserImportCode = `import {
+  proxyExecute,
+  type ProxyExecuteConfig,
   init,
   } from "@keypo/typescript-sdk";
 import { ethers } from "ethers";`;
+
+  const nodeImportCode = `import {
+  proxyExecute,
+  type ProxyExecuteConfig,
+  init,
+  } from "@keypo/typescript-sdk-server";
+import { ethers } from "ethers";`;
+
+  const importCode = environment === 'browser' ? browserImportCode : nodeImportCode;
 
   const setupCode = `const provider = new ethers.providers.JsonRpcProvider(RPC_URL);
 const wallet = new ethers.Wallet(PK as string, provider);
@@ -104,6 +114,40 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
 
   return (
     <div className="h-screen flex flex-col justify-start overflow-y-auto px-8 py-8">
+      {/* Environment Toggle */}
+      <div className="max-w-4xl mx-auto w-full mb-6">
+        <div className="text-sm text-center mb-2">Select your environment:</div>
+        <div className="flex justify-center">
+          <div className="inline-flex rounded-lg overflow-hidden" style={{ border: '1px solid rgb(var(--primary))' }}>
+            <button
+              className={`px-4 py-2 font-medium text-sm transition-colors duration-150 focus:outline-none ${
+                environment === 'browser'
+                  ? 'text-[rgb(var(--primary-foreground))] bg-[rgb(var(--primary))]'
+                  : 'text-[rgb(var(--primary))] bg-transparent hover:bg-orange-100/20'
+              }`}
+              onClick={() => setEnvironment('browser')}
+            >
+              Browser
+            </button>
+            <button
+              className={`px-4 py-2 font-medium text-sm transition-colors duration-150 focus:outline-none ${
+                environment === 'node'
+                  ? 'text-[rgb(var(--primary-foreground))] bg-[rgb(var(--primary))]'
+                  : 'text-[rgb(var(--primary))] bg-transparent hover:bg-orange-100/20'
+              }`}
+              onClick={() => setEnvironment('node')}
+            >
+              Node.js
+            </button>
+          </div>
+        </div>
+        <div className="text-xs text-center mt-2 opacity-70">
+          {environment === 'browser'
+            ? 'Using @keypo/typescript-sdk for browser environments'
+            : 'Using @keypo/typescript-sdk-server for Node.js environments'}
+        </div>
+      </div>
+
       <h2 className="text-2xl font-bold mb-4">1. Import required modules</h2>
       <div className="relative max-w-4xl mx-auto mb-8">
         <pre
@@ -150,7 +194,7 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
             }}
             onClick={() => setActiveTab('openai')}
           >
-            OpenAI Example
+            OpenAI (REST)
           </button>
           <button
             className={`flex-1 px-4 py-2 font-medium text-sm transition-colors duration-150 focus:outline-none ${
@@ -165,7 +209,7 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
             }}
             onClick={() => setActiveTab('zapper')}
           >
-            Zapper Example
+            Zapper (GraphQL)
           </button>
         </div>
         <div className="relative w-full" style={{ borderBottomLeftRadius: '0.5rem', borderBottomRightRadius: '0.5rem', overflow: 'hidden' }}>

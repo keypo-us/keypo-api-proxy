@@ -5,7 +5,7 @@
     "DefaultValidationContractAddress": "0x35ADB6b999AbcD5C9CdF2262c7190C7b96ABcE4C",
     "DefaultLitActionCID": "QmZSXvjHKYxM3hsfQcA3WDji2usjvk9Tv6R6t9HSbTRjNw",
     "DefaultJSONRPC": "https://sepolia.base.org",
-    "BundlerRpcUrl": "https://rpc.zerodev.app/api/v3/46fcee7a-c5d4-4e6b-a36d-b921c439a012/chain/84532",
+    "BundlerRpcBaseUrl": "https://rpc.zerodev.app/api/v3",
     "ChainId": "84532",
     "Chain": "baseSepolia",
     "GetFileDataByOwnerSubGraph": "https://gateway.thegraph.com/api/subgraphs/id/3DYoVYkrq6vHDufNpczKRWrPCkhoopeKz4o3sYkhK229",

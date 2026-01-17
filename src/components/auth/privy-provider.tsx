@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect } from "react";
+import { ReactNode } from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { baseSepolia } from 'viem/chains';
 
@@ -9,11 +9,6 @@ interface PrivyWrapperProps {
 }
 
 export const PrivyWrapper = ({ children }: PrivyWrapperProps) => {
-  // Use useEffect to log when the component mounts
-  useEffect(() => {
-    console.log("PrivyWrapper loaded with appId:", process.env.NEXT_PUBLIC_PRIVY_APP_ID);
-  }, []);
-
   return (
     <PrivyProvider 
     appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID || ""}
