@@ -25,7 +25,7 @@ type KeyData = {
 };
 
 export function ManageSecretsTab() {
-  const { user } = usePrivy();
+  const { user, authenticated, login } = usePrivy();
   const { wallets } = useWallets();
   const userWallet = wallets.find(
     (wallet) => wallet.walletClientType === "privy"
@@ -373,6 +373,20 @@ export function ManageSecretsTab() {
   const checkOwnership = (key: KeyData) => {
     return key.ownerAddress?.toLowerCase() === user?.wallet?.address?.toLowerCase();
   };
+
+  // Show login button for unauthenticated users
+  if (!authenticated) {
+    return (
+      <div className="flex items-center justify-center h-full w-full">
+        <button
+          onClick={login}
+          className="px-6 py-3 rounded bg-primary text-black font-bold hover:bg-orange-400 transition-colors"
+        >
+          Sign In / Sign Up
+        </button>
+      </div>
+    );
+  }
 
   if (state.loading) return (
     <div className="flex items-center h-full w-full justify-center">

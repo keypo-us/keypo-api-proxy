@@ -6,8 +6,6 @@ import { UploadSecretsTab } from "../components/UploadSecretsTab";
 import { ManageSecretsTab } from "../components/ManageSecretsTab";
 import { UseSecretsTab } from "../components/UseSecretsTab";
 import { ConnectWalletButton } from "../components/auth/connect-wallet-button";
-import { usePrivy } from "@privy-io/react-auth";
-import { LoginPopup } from "../components/popups/login-popup";
 
 const TABS = [
   { key: "upload", label: "Upload API Keys", component: <UploadSecretsTab /> },
@@ -16,26 +14,26 @@ const TABS = [
 ];
 
 export default function Home() {
-  const { authenticated, isModalOpen } = usePrivy();
-  const [state, setState] = useState({
-    selectedTab: TABS[0].key,
-    isLoggedIn: authenticated,
-  });
-  const currentTab = TABS.find((tab) => tab.key === state.selectedTab);
+  const [isClient, setIsClient] = useState(false);
+  const [selectedTab, setSelectedTab] = useState(TABS[0].key);
+  const currentTab = TABS.find((tab) => tab.key === selectedTab);
 
-  // Keep isLoggedIn in sync with authenticated
   useEffect(() => {
-    setState((s) => ({ ...s, isLoggedIn: authenticated }));
-  }, [authenticated]);
+    setIsClient(true);
+  }, []);
+
+  // Don't render until client-side to prevent hydration errors
+  if (!isClient) {
+    return <div className="flex min-h-screen h-screen bg-gradient" />;
+  }
 
   return (
     <div className="flex min-h-screen h-screen bg-gradient">
-      {!state.isLoggedIn && !isModalOpen && <LoginPopup />}
       <Header bottom={<ConnectWalletButton />}>
         <Tabs
           tabs={TABS}
-          selectedTab={state.selectedTab}
-          setSelectedTab={key => setState(s => ({ ...s, selectedTab: key }))}
+          selectedTab={selectedTab}
+          setSelectedTab={setSelectedTab}
         />
       </Header>
       <main className="flex-1 min-w-0 flex flex-col">

@@ -1,16 +1,20 @@
 "use client"
 
-import type { ReactNode } from "react"
+import type { ReactNode, MouseEvent } from "react"
 
 interface HudFrameProps {
   children: ReactNode
   title?: string
   className?: string
+  onClick?: (e: MouseEvent) => void
 }
 
-export function HudFrame({ children, title, className = "" }: HudFrameProps) {
+export function HudFrame({ children, title, className = "", onClick }: HudFrameProps) {
   return (
-    <div className={`relative border border-orange-500/50 bg-black/80 backdrop-blur-sm ${className}`}>
+    <div
+      className={`relative border border-orange-500/50 bg-black/80 backdrop-blur-sm ${className}`}
+      onClick={onClick}
+    >
       {/* Corner decorations */}
       <div className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-orange-400"></div>
       <div className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-orange-400"></div>

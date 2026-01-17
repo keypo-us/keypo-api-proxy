@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useWalletClient } from "./auth/WalletClientProvider";
 import { preProcess, encryptForProxy, getDataInfo } from "@keypo/typescript-sdk";
 import { getKeyDataByUser } from "../app/utils/key-utils";
 import refs from "../../public/refs.json";
 import { UploadPopup } from "./popups/upload-popup";
-import { useWallets } from "@privy-io/react-auth";
+import { useWallets, usePrivy } from "@privy-io/react-auth";
 import { encryptForProxyConfig } from "../app/utils/key-types";
 
 interface KeyData {
@@ -35,6 +35,7 @@ interface UploadState {
 export function UploadSecretsTab() {
   const { walletClient, authorization } = useWalletClient();
   const { wallets } = useWallets();
+  const { authenticated, login } = usePrivy();
   const userWallet = wallets.find(
     (wallet) => wallet.walletClientType === "privy"
   );
@@ -45,14 +46,33 @@ export function UploadSecretsTab() {
     uploadData: null,
   });
 
+  // Ref to store pending upload when user needs to login first
+  const pendingUploadRef = useRef<{ name: string; value: string } | null>(null);
+
+  // Auto-upload after login completes
+  useEffect(() => {
+    if (authenticated && walletClient && authorization && pendingUploadRef.current) {
+      const { name, value } = pendingUploadRef.current;
+      pendingUploadRef.current = null;
+      uploadSecret(name, value);
+    }
+  }, [authenticated, walletClient, authorization]);
+
   // Function to handle uploading the secret
   const uploadSecret = async (name: string, value: string) => {
     console.log("=== UPLOAD SECRET START ===");
     console.log("Input parameters:", { name, valueLength: value?.length || 0 });
-    
+
+    // Prompt login if not authenticated, store pending upload
+    if (!authenticated) {
+      pendingUploadRef.current = { name, value };
+      login();
+      return;
+    }
+
     try {
       setState(prev => ({ ...prev, isUploading: true, showPopup: true, error: undefined }));
-      
+
       console.log("Checking wallet client and authorization...");
       console.log("walletClient exists:", !!walletClient);
       console.log("authorization exists:", !!authorization);
