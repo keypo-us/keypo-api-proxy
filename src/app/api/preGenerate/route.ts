@@ -26,7 +26,9 @@ export async function POST(req: NextRequest) {
         linked_accounts: [
           { address: email, type: 'email' }
         ],
-        create_embedded_wallet: true
+        wallets: [
+          { chain_type: 'ethereum' }
+        ]
       })
     });
     if (!createRes.ok) {

@@ -45,7 +45,7 @@ export function UseSecretsTab() {
 import { ethers } from "ethers";`;
 
   const nodeImportCode = `import {
-  proxyExecute,
+  proxyExecuteServer,
   type ProxyExecuteConfig,
   init,
   } from "@keypo/typescript-sdk-server";
@@ -60,7 +60,7 @@ const config = await init("https://api.keypo.io");
 
 const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
 
-  const openaiApiCallCode = `await proxyExecute(
+  const openaiApiCallCodeBrowser = `await proxyExecute(
   DATA_IDENTIFIER,
   wallet,
   {
@@ -79,7 +79,26 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
   true
 );`;
 
-  const zapperApiCallCode = `const response = await proxyExecute(
+  const openaiApiCallCodeNode = `await proxyExecuteServer(
+  DATA_IDENTIFIER,
+  wallet,
+  {
+    method: "POST",
+    url: "https://api.openai.com/v1/chat/completions",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer \${apiKey}" // This will be replaced with the actual API key
+    },
+    body: {
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: "Write one sentence about a cat" }]
+    }
+  },
+  config.proxyExecuteConfig as ProxyExecuteConfig,
+  true
+);`;
+
+  const zapperApiCallCodeBrowser = `const response = await proxyExecute(
       DATA_IDENTIFIER,
       wallet,
       {
@@ -106,11 +125,47 @@ const DATA_IDENTIFIER = "place Data ID of encrypted API key here"`;
             variables: {
               addresses: [wallet.address]
             }
-          }          
+          }
       },
       config.proxyExecuteConfig as ProxyExecuteConfig,
       true
     );`;
+
+  const zapperApiCallCodeNode = `const response = await proxyExecuteServer(
+      DATA_IDENTIFIER,
+      wallet,
+      {
+        method: 'POST',
+        url: 'https://public.zapper.xyz/graphql',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-zapper-api-key': '\${apiKey}', // The proxy will fill this in using your encrypted key
+        },
+        body: {
+            query: \`
+              query TokenBalances(\$addresses: [Address!]!) {
+                portfolio(addresses: \$addresses) {
+                  totals {
+                    total
+                    totalByNetwork {
+                      network
+                      total
+                    }
+                  }
+                }
+              }
+            \`,
+            variables: {
+              addresses: [wallet.address]
+            }
+          }
+      },
+      config.proxyExecuteConfig as ProxyExecuteConfig,
+      true
+    );`;
+
+  const openaiApiCallCode = environment === 'browser' ? openaiApiCallCodeBrowser : openaiApiCallCodeNode;
+  const zapperApiCallCode = environment === 'browser' ? zapperApiCallCodeBrowser : zapperApiCallCodeNode;
 
   return (
     <div className="h-screen flex flex-col justify-start overflow-y-auto px-8 py-8">
